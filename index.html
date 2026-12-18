@@ -2,413 +2,222 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anytime TD Board — WR / RB / TE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Anytime TD Board · WR / RB / TE</title>
 <style>
   :root{
-    --bg:#0b0e14; --panel:#141926; --panel2:#1b2233; --line:#26304a;
-    --txt:#e6ebf5; --mut:#8a95ad; --accent:#4f8cff; --good:#37d67a;
-    --warn:#f2c94c; --bad:#e5646e; --chipbg:#212a40;
+    --bg:#0b1220; --surface:#121b2e; --surface2:#182339; --line:#24314d; --line2:#2e3d5e;
+    --txt:#ecf1f9; --mut:#8e9cb7; --dim:#64738f;
+    --accent:#2dd4bf; --accentInk:#06231f; --accentSoft:rgba(45,212,191,.14);
+    --sky:#7dd3fc; --skySoft:rgba(125,211,252,.13);
+    --gold:#fbbf24; --goldSoft:rgba(251,191,36,.14);
+    --rose:#fb7185; --roseSoft:rgba(251,113,133,.14);
+    --slateSoft:rgba(142,156,183,.13);
     --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   }
-  *{box-sizing:border-box}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{background:var(--bg)}
   body{margin:0;background:var(--bg);color:var(--txt);
-    font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
-  .wrap{max-width:1000px;margin:0 auto;padding:16px}
-  h1{font-size:19px;margin:0 0 2px}
-  .sub{color:var(--mut);font-size:12.5px;margin:0 0 14px}
-  .banner{background:#3a2a12;border:1px solid #6b4d1e;color:#f6d38a;
-    padding:8px 12px;border-radius:10px;font-size:12.5px;margin-bottom:14px}
-  .tabs{display:flex;gap:6px;margin-bottom:10px}
-  .tab{flex:1;padding:10px;border:1px solid var(--line);background:var(--panel);
-    color:var(--mut);border-radius:10px;text-align:center;cursor:pointer;font-weight:600}
-  .tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-  .toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;
-    flex-wrap:wrap;margin-bottom:12px}
-  .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
-  .seg button{background:var(--panel);color:var(--mut);border:0;padding:7px 12px;
-    cursor:pointer;font-size:12.5px;font-weight:600}
-  .seg button.on{background:var(--accent);color:#fff}
-  .seg.small button{padding:6px 10px;font-size:12px}
-  .chkbtn{background:var(--panel);border:1px solid var(--line);color:var(--mut);
-    padding:7px 11px;border-radius:9px;cursor:pointer;font-size:12.5px;font-weight:600}
-  .chkbtn.on{background:var(--chipbg);color:var(--txt);border-color:var(--accent)}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
-    padding:12px;margin-bottom:12px}
-  .rowhead{display:flex;justify-content:space-between;align-items:center;
-    cursor:pointer;user-select:none}
-  .rowhead h3{margin:0;font-size:13px;color:var(--mut);font-weight:600;letter-spacing:.03em}
-  details>summary{list-style:none;cursor:pointer}
-  details>summary::-webkit-details-marker{display:none}
+    font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif;
+    padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .wrap{max-width:760px;margin:0 auto;padding:0 14px 24px}
 
-  /* board rows */
-  .brow{display:flex;align-items:center;gap:12px;padding:11px 4px;
-    border-bottom:1px solid var(--line)}
-  .brow:last-child{border-bottom:0}
-  .rank{font:800 16px/1 var(--mono);width:26px;text-align:right;color:var(--mut)}
-  .bmid{flex:1;min-width:0}
-  .nm{font-weight:700}
-  .nm .meta{color:var(--mut);font-size:12px;font-weight:500;margin-left:6px}
-  .badges{margin-top:5px;display:flex;gap:6px;flex-wrap:wrap}
-  .badge{font:700 10.5px/1 var(--mono);padding:4px 7px;border-radius:6px;letter-spacing:.03em}
-  .bprob{font:800 17px/1 var(--mono);width:52px;text-align:right}
+  /* sticky header */
+  .top{position:sticky;top:0;z-index:5;background:rgba(11,18,32,.94);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    padding:calc(env(safe-area-inset-top) + 10px) 0 10px;border-bottom:1px solid var(--line);margin:0 -14px 12px;}
+  .top .in{max-width:760px;margin:0 auto;padding:0 14px}
+  .brand{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  h1{font-size:19px;margin:0;letter-spacing:-.01em}
+  h1 span{color:var(--accent)}
+  .pill{font:600 11px/1 var(--mono);color:var(--mut);background:var(--surface);border:1px solid var(--line);
+    padding:6px 9px;border-radius:999px;white-space:nowrap;cursor:pointer}
+  .pill.live{color:var(--accent);border-color:rgba(45,212,191,.35);background:var(--accentSoft)}
+  .pill.bad{color:var(--rose);border-color:rgba(251,113,133,.35);background:var(--roseSoft)}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface);
+    border:1px solid var(--line);border-radius:12px;padding:4px}
+  .tab{padding:9px 0;border-radius:9px;text-align:center;cursor:pointer;font-weight:700;color:var(--mut);font-size:14px}
+  .tab.on{background:var(--accent);color:var(--accentInk)}
 
-  /* values cards */
-  .card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
-    padding:10px 12px;margin-bottom:8px}
-  .cardtop{display:flex;align-items:center;gap:10px}
-  .spacer{flex:1}
-  .prob{font:800 18px/1 var(--mono);text-align:right}
-  .odds{font:600 12px/1 var(--mono);color:var(--mut);text-align:right;margin-top:3px}
-  .math{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);
-    display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
-    gap:6px;font-size:12px;color:var(--mut)}
-  .math b{color:var(--txt);font-family:var(--mono);font-weight:600}
+  .status{font-size:12px;color:var(--mut);margin:0 0 10px;line-height:1.5}
+  .status b{color:var(--txt);font-weight:600}
 
-  textarea{width:100%;min-height:150px;background:#0d1220;color:var(--txt);
-    border:1px solid var(--line);border-radius:8px;padding:10px;
-    font:12px/1.5 var(--mono);resize:vertical}
-  .ctl{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
-  .ctl label{font-size:12.5px;color:var(--mut);flex:1}
-  .ctl input[type=range]{flex:1.4;accent-color:var(--accent)}
-  .ctl .val{font:600 12px/1 var(--mono);width:44px;text-align:right}
-  .btn{background:var(--chipbg);border:1px solid var(--line);color:var(--txt);
-    padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600}
-  .btn.p{background:var(--accent);border-color:var(--accent);color:#fff}
+  .tools{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .search{flex:1 1 180px;min-width:0;background:var(--surface);border:1px solid var(--line);color:var(--txt);
+    border-radius:10px;padding:10px 12px;font-size:16px;outline:none}
+  .search:focus{border-color:var(--accent)}
+  select.sort{background:var(--surface);border:1px solid var(--line);color:var(--txt);border-radius:10px;
+    padding:10px;font-size:15px;-webkit-appearance:none;appearance:none;padding-right:26px;
+    background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);
+    background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+  .tog{background:var(--surface);border:1px solid var(--line);color:var(--mut);border-radius:10px;
+    padding:10px 12px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .tog.on{color:var(--accent);border-color:rgba(45,212,191,.4)}
+
+  .sec{display:flex;justify-content:space-between;align-items:baseline;margin:16px 2px 8px;
+    font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
+  .sec small{font-weight:500;letter-spacing:0;text-transform:none;color:var(--dim)}
+  .list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+
+  /* player rows */
+  details.pc{border-bottom:1px solid var(--line)}
+  details.pc:last-child{border-bottom:0}
+  details.pc>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 12px;cursor:pointer;min-height:56px}
+  details.pc>summary::-webkit-details-marker{display:none}
+  details.pc[open]>summary{background:var(--surface2)}
+  .rank{font:700 13px/1 var(--mono);color:var(--dim);width:24px;text-align:right;flex:none}
+  .top15 .rank{color:var(--accent)}
+  .mid{flex:1;min-width:0}
+  .nm{font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{color:var(--mut);font-size:12.5px;margin-top:1px}
+  .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+  .tg{font:700 10.5px/1 var(--mono);padding:4px 7px;border-radius:6px;letter-spacing:.02em;white-space:nowrap}
+  .t-teal{background:var(--accentSoft);color:var(--accent)}
+  .t-sky{background:var(--skySoft);color:var(--sky)}
+  .t-gold{background:var(--goldSoft);color:var(--gold)}
+  .t-rose{background:var(--roseSoft);color:var(--rose)}
+  .t-slate{background:var(--slateSoft);color:var(--mut)}
+  .pr{text-align:right;flex:none}
+  .pv{font:800 19px/1 var(--mono)}
+  .po{font:600 11px/1 var(--mono);color:var(--dim);margin-top:5px}
+  .chev{color:var(--dim);font-size:12px;flex:none;transition:transform .15s}
+  details.pc[open] .chev{transform:rotate(90deg)}
+
+  /* games view */
+  details.gm{border-bottom:1px solid var(--line)}
+  details.gm:last-child{border-bottom:0}
+  details.gm>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;min-height:56px}
+  details.gm>summary::-webkit-details-marker{display:none}
+  details.gm[open]>summary{background:var(--surface2);border-bottom:1px solid var(--line)}
+  details.gm .sub b{color:var(--txt);font-weight:600}
+  details.gm[open]>summary .chev{transform:rotate(90deg)}
+  .cnt{font:700 12px/1 var(--mono);color:var(--accent);background:var(--accentSoft);padding:5px 8px;border-radius:999px;flex:none}
+  .gl details.pc{background:var(--bg)}
+  .gl details.pc>summary{padding-left:18px}
+
+  /* dropdown */
+  .dd{padding:4px 12px 14px 48px;background:var(--surface2)}
+  .blk{margin-top:10px}
+  .blk h4{margin:0 0 6px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+  .cell{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+  .cell .k{font-size:10.5px;color:var(--mut);line-height:1.25}
+  .cell .v{font:700 14px/1.2 var(--mono);margin-top:3px}
+  .cell .v small{font-weight:500;color:var(--mut);font-size:11px}
+  .note{font-size:12.5px;color:var(--mut);line-height:1.5;margin:6px 0 0}
+  .note b{color:var(--txt)}
+  .gt{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:9px}
+  .gt table{width:100%;border-collapse:collapse;font:12px/1.3 var(--mono)}
+  .gt th{font:600 10.5px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--mut);text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .gt td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .gt th:first-child,.gt td:first-child{text-align:left}
+  .gt tr:last-child td{border-bottom:0}
+  .gt td.td{color:var(--accent);font-weight:700}
+  .math{font:12px/1.7 var(--mono);color:var(--mut);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+  .math b{color:var(--txt)}
+
+  /* advanced */
+  details.adv{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-top:12px;padding:0 12px}
+  details.adv>summary{list-style:none;cursor:pointer;padding:13px 0;font-size:13px;font-weight:700;color:var(--mut);display:flex;justify-content:space-between}
+  details.adv>summary::-webkit-details-marker{display:none}
+  details.adv[open]>summary{color:var(--txt)}
+  .advb{padding-bottom:12px}
+  textarea{width:100%;min-height:140px;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:9px;
+    padding:10px;font:12px/1.5 var(--mono);resize:vertical}
+  .ctl{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:9px 0}
+  .ctl label{font-size:13px;color:var(--mut);flex:1}
+  .ctl input[type=range]{flex:1.3;accent-color:var(--accent)}
+  .ctl .val{font:600 12px/1 var(--mono);width:40px;text-align:right}
+  .btn{background:var(--surface2);border:1px solid var(--line2);color:var(--txt);padding:9px 13px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600}
+  .btn.p{background:var(--accent);border-color:var(--accent);color:var(--accentInk)}
   .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-  .hint{font-size:11.5px;color:var(--mut);margin:4px 0 0}
-  .foot{color:var(--mut);font-size:11px;text-align:center;margin:18px 0 4px}
+  .hint{font-size:12px;color:var(--mut);margin:6px 0 0;line-height:1.5}
+  .about{font-size:13px;color:var(--mut);line-height:1.6}
+  .about b{color:var(--txt)}
+  .empty{padding:18px;color:var(--mut);font-size:13px;text-align:center}
+  .foot{color:var(--dim);font-size:11px;text-align:center;margin:18px 0 4px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Anytime TD Board</h1>
-  <p class="sub">Best anytime-TD options by matchup. Board lists players; Values holds the math.</p>
-
-  <div class="banner" id="statusBar" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-    <span id="statusText">Loading live nflverse data…</span>
-    <button class="btn" id="reloadLive" style="white-space:nowrap">↻ Reload</button>
-  </div>
-
-  <div class="tabs">
-    <div class="tab on" data-pos="wr">WR</div>
-    <div class="tab" data-pos="rb">RB</div>
-    <div class="tab" data-pos="te">TE</div>
-  </div>
-
-  <div class="toolbar">
-    <div style="display:flex;gap:8px;align-items:center">
-      <div class="seg small">
-        <button data-sort="overall" class="on">Best overall</button>
-        <button data-sort="matchup">Best matchup</button>
-      </div>
-      <div class="chkbtn on" id="activeToggle">Active only</div>
+  <div class="top"><div class="in">
+    <div class="brand">
+      <h1>Anytime <span>TD</span> Board</h1>
+      <span class="pill" id="pill" title="Reload live data">Loading…</span>
     </div>
-    <div class="seg">
-      <button data-view="board" class="on">Board</button>
-      <button data-view="values">Values</button>
+    <div class="tabs">
+      <div class="tab on" data-pos="wr">WR</div>
+      <div class="tab" data-pos="rb">RB</div>
+      <div class="tab" data-pos="te">TE</div>
     </div>
+  </div></div>
+
+  <p class="status" id="statusText">Loading live NFL data…</p>
+
+  <div class="tools">
+    <input class="search" id="q" type="search" placeholder="Search player, team or opponent" autocomplete="off" autocorrect="off" spellcheck="false">
+    <select class="sort" id="sort" aria-label="Sort">
+      <option value="prob">Best TD odds</option>
+      <option value="matchup">Best matchup</option>
+      <option value="scheme">Best scheme fit</option>
+      <option value="game">By game</option>
+    </select>
+    <div class="tog on" id="activeToggle">Active only</div>
   </div>
 
-  <div class="panel">
-    <div id="list"></div>
-  </div>
+  <div id="list"></div>
 
-  <details class="panel">
-    <summary class="rowhead"><h3>⚙ MODEL WEIGHTS — tune to match real book lines</h3><span class="meta">tap</span></summary>
-    <div style="margin-top:10px">
-      <div class="ctl"><label>Red-zone role weight</label><input type="range" id="wRz" min="0" max="1.5" step="0.05" value="0.9"><span class="val" id="wRzv"></span></div>
-      <div class="ctl"><label>Volume (targets/carries) weight</label><input type="range" id="wVol" min="0" max="1.5" step="0.05" value="0.6"><span class="val" id="wVolv"></span></div>
-      <div class="ctl"><label>Defense matchup weight</label><input type="range" id="wDef" min="0" max="1.5" step="0.05" value="0.5"><span class="val" id="wDefv"></span></div>
-      <div class="ctl"><label>Implied team total weight</label><input type="range" id="wTot" min="0" max="1.5" step="0.05" value="0.8"><span class="val" id="wTotv"></span></div>
-      <div class="ctl"><label>Recent-form (TD rate) weight</label><input type="range" id="wForm" min="0" max="1.5" step="0.05" value="0.5"><span class="val" id="wFormv"></span></div>
-      <p class="hint">Weight 0 = factor neutral. Calibrate against players you trust until fair odds ≈ market.</p>
+  <details class="adv">
+    <summary><span>⚙ Model weights</span><span>›</span></summary>
+    <div class="advb">
+      <div class="ctl"><label>Red-zone role (expected TDs)</label><input type="range" id="wRz" min="0" max="1.5" step="0.05" value="0.55"><span class="val" id="wRzv"></span></div>
+      <div class="ctl"><label>Volume (targets / carries)</label><input type="range" id="wVol" min="0" max="1.5" step="0.05" value="0.15"><span class="val" id="wVolv"></span></div>
+      <div class="ctl"><label>Actual TD rate</label><input type="range" id="wForm" min="0" max="1.5" step="0.05" value="0.3"><span class="val" id="wFormv"></span></div>
+      <div class="ctl"><label>Defense TDs allowed</label><input type="range" id="wDef" min="0" max="1.5" step="0.05" value="0.6"><span class="val" id="wDefv"></span></div>
+      <div class="ctl"><label>Defensive scheme fit</label><input type="range" id="wSch" min="0" max="2" step="0.05" value="1"><span class="val" id="wSchv"></span></div>
+      <div class="ctl"><label>Vegas team total</label><input type="range" id="wTot" min="0" max="1.5" step="0.05" value="1"><span class="val" id="wTotv"></span></div>
+      <p class="hint">Each factor = (player ÷ league average)<sup>weight</sup>. Weight 0 turns a factor off. <button class="btn" id="resetW" style="padding:4px 9px;font-size:12px">Reset</button></p>
     </div>
   </details>
 
-  <details class="panel">
-    <summary class="rowhead"><h3>📋 DATA — <span id="dataLabel">WR</span> game logs (CSV)</h3><span class="meta">edit</span></summary>
-    <div style="margin-top:10px">
+  <details class="adv">
+    <summary><span>📋 <span id="dataLabel">WR</span> data (CSV)</span><span>›</span></summary>
+    <div class="advb">
       <p class="hint" id="schema"></p>
       <textarea id="playerCsv"></textarea>
-      <div class="btnrow">
-        <button class="btn p" id="recompute">Recompute</button>
-        <button class="btn" id="exportPlayers">Export CSV</button>
-      </div>
+      <div class="btnrow"><button class="btn p" id="recompute">Recompute</button><button class="btn" id="exportPlayers">Export CSV</button></div>
     </div>
   </details>
 
-  <details class="panel">
-    <summary class="rowhead"><h3>🛡 DATA — Defenses (CSV)</h3><span class="meta">edit</span></summary>
-    <div style="margin-top:10px">
-      <p class="hint">Columns: <b>team, wrTdAllowed, rbTdAllowed, teTdAllowed, rzTdRateAllowed, passFunnel</b>. passFunnel −1 (run funnel) … +1 (pass funnel). DC tendencies live here.</p>
+  <details class="adv">
+    <summary><span>🛡 Defense data (CSV)</span><span>›</span></summary>
+    <div class="advb">
+      <p class="hint">Columns: <b>team, wrTdAllowed, rbTdAllowed, teTdAllowed, rzTdRateAllowed, passFunnel, blitzRate, lightBoxRate</b>. passFunnel runs from −1 (run funnel) to +1 (pass funnel).</p>
       <textarea id="defCsv"></textarea>
-      <div class="btnrow">
-        <button class="btn p" id="recompute2">Recompute</button>
-        <button class="btn" id="exportDef">Export CSV</button>
-      </div>
+      <div class="btnrow"><button class="btn p" id="recompute2">Recompute</button><button class="btn" id="exportDef">Export CSV</button></div>
     </div>
   </details>
 
-  <details class="panel">
-    <summary class="rowhead"><h3>ℹ MODEL + real-data sources</h3><span class="meta">read</span></summary>
-    <div style="margin-top:10px;font-size:13px;color:var(--mut);line-height:1.55">
-      <p><b style="color:var(--txt)">Formula.</b> λ = base × opportunity × matchup × team-total; anytime prob = 1 − e^(−λ). Matchup grade = the defense multiplier (opponent TDs-allowed-to-position + funnel + red-zone rate). Tier = the anytime probability.</p>
-      <p><b style="color:var(--txt)">Active players + real data:</b> nflverse (github.com/nflverse) has weekly rosters, game logs and play-by-play as CSVs — use rosters for who’s active, weekly stats for opportunity, and aggregate by opponent for defense splits. Implied team totals come from Vegas lines. Paste any of it above.</p>
+  <details class="adv">
+    <summary><span>ℹ How it works and where the data comes from</span><span>›</span></summary>
+    <div class="advb about">
+      <p><b>Formula.</b> Expected TDs λ = base × opportunity × matchup × scheme fit × team total, and anytime TD chance = 1 − e<sup>−λ</sup>. Base is this season's average TD rate for the position. Each factor compares the player or defense with the league average.</p>
+      <p><b>Opportunity:</b> targets and carries per game (season blended with the last 4 games), expected TDs per game from field position (ffverse ffopportunity), and actual TD rate.</p>
+      <p><b>Matchup:</b> TDs the opponent allows to the position per game this season (regressed toward average), its pass/run lean from yards allowed, and its red-zone TD rate allowed.</p>
+      <p><b>Defensive scheme fit:</b> built from FTN's play charting for this season, joined to play-by-play. It measures how often each defense blitzes on dropbacks and how often it plays light boxes (6 or fewer in the box) against the run. It then uses the player's own splits: for pass catchers, his share of targets when the defense blitzes vs when it doesn't; for running backs, his yards per carry against light vs loaded boxes. A player who does better against what this defense does most gets a boost. Coverage type (man vs zone, Cover 1/2/3) isn't publicly charted for 2026, so it isn't part of this.</p>
+      <p><b>Game logs:</b> each dropdown shows his last 3 games against this week's opponent and his last 5 games, from this season and the two before. Too few games against one team to weight in the math.</p>
+      <p><b>Data:</b> nflverse rosters (active players only), weekly game logs, injury report and schedule with Vegas lines; ffverse expected TDs; FTN charting via nflverse. Everything re-pulls every few hours. You can paste your own CSV in the data panels and tap Recompute.</p>
     </div>
   </details>
 
-  <p class="foot">Research/entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
+  <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script>
-var CFG = {
-  base:{ wr:0.35, rb:0.45, te:0.28 },
-  avg:{
-    wr:{ vol:6.5, rz:1.0, form:0.40, defTd:1.10 },
-    te:{ vol:5.0, rz:0.9, form:0.35, defTd:0.50 },
-    rb:{ vol:14,  rz:2.2, form:0.50, defTd:0.80 }
-  },
-  avgTotal:23,
-  w:{ rz:0.9, vol:0.6, def:0.5, tot:0.8, form:0.5 }
-};
-
-var TEAMS=["ARI","ATL","BAL","BUF","CAR","CHI","CIN","CLE","DAL","DEN","DET","GB",
-"HOU","IND","JAX","KC","LV","LAC","LAR","MIA","MIN","NE","NO","NYG","NYJ","PHI",
-"PIT","SF","SEA","TB","TEN","WAS"];
-function seed(i,n){ var x=Math.sin(i*12.9898+n*78.233)*43758.5453; return ((x%1)+1)%1; }
-var DEF_SAMPLE = TEAMS.map(function(t,i){
-  return [t,(0.70+seed(i,1)*0.90).toFixed(2),(0.40+seed(i,2)*0.80).toFixed(2),
-    (0.25+seed(i,3)*0.55).toFixed(2),(0.45+seed(i,4)*0.28).toFixed(2),
-    (seed(i,5)*2-1).toFixed(2)].join(",");
-}).join("\n");
-
-// WR/TE: name,team,opp,tpg,rzTpg,tdRate,teamTotal,active
-var WR_SAMPLE=[
-"J. Star,LAR,SF,10.8,2.4,0.72,26.5,1","M. Alpha,MIA,BUF,9.6,2.0,0.61,24.0,1",
-"D. Prime,CIN,BAL,9.2,1.9,0.58,25.5,1","T. Deep,PHI,DAL,8.4,1.6,0.55,27.0,1",
-"C. Slot,DET,GB,8.9,1.7,0.49,28.5,1","R. Burner,SEA,ARI,7.6,1.3,0.44,23.5,1",
-"K. Red,HOU,IND,7.1,1.8,0.51,22.5,1","A. Volume,LV,KC,9.9,1.2,0.33,20.5,1",
-"B. Field,NYJ,NE,6.8,1.0,0.30,21.0,0","E. Fade,TB,NO,7.4,1.5,0.47,24.5,1",
-"G. Wheel,MIN,CHI,8.1,1.4,0.42,25.0,1","L. Post,JAX,TEN,6.3,0.9,0.28,21.5,1",
-"N. Comeback,PIT,CLE,7.0,1.1,0.36,22.0,0","O. Seam,SF,LAR,8.6,1.7,0.53,26.0,1",
-"P. Go,DEN,LAC,6.6,1.2,0.34,22.5,1"
-].join("\n");
-var TE_SAMPLE=[
-"H. Mismatch,KC,LV,7.2,2.1,0.62,27.5,1","S. Redzone,BAL,CIN,6.1,1.9,0.55,26.0,1",
-"W. Move,SF,LAR,6.8,1.6,0.48,26.0,1","Y. Inline,DAL,PHI,5.4,1.3,0.41,24.5,1",
-"Z. Flex,DET,GB,5.9,1.4,0.44,28.5,1","Q. Chain,MIN,CHI,4.8,0.9,0.30,25.0,1",
-"R. Hook,LAC,DEN,5.1,1.1,0.35,22.5,1","T. Block,GB,MIN,3.9,0.8,0.26,25.0,0",
-"U. Wide,HOU,IND,5.5,1.2,0.38,22.5,1","V. Drag,MIA,BUF,4.6,0.7,0.24,24.0,1",
-"C. Corner,TB,NO,5.2,1.5,0.46,24.5,1","D. Outlet,NYG,WAS,4.2,0.6,0.22,20.5,1"
-].join("\n");
-// RB: name,team,opp,cpg,rzCpg,tpg,tdRate,teamTotal,active
-var RB_SAMPLE=[
-"G. Line,BAL,CIN,16.5,3.4,2.1,0.85,26.0,1","B. Bell,PHI,DAL,17.2,3.1,3.4,0.78,27.0,1",
-"E. Elite,DET,GB,15.8,2.9,3.9,0.74,28.5,1","F. Bruiser,SF,LAR,14.6,3.6,2.0,0.80,26.0,1",
-"H. Home,KC,LV,13.1,2.7,4.2,0.66,27.5,1","J. Committee,MIA,BUF,11.4,1.8,2.6,0.44,24.0,1",
-"K. Change,TB,NO,10.2,1.5,4.0,0.40,24.5,1","L. Grind,PIT,CLE,15.1,2.4,1.6,0.55,22.0,0",
-"M. Zone,HOU,IND,14.0,2.2,2.8,0.52,22.5,1","N. Split,SEA,ARI,12.3,2.0,2.2,0.47,23.5,1",
-"P. Thunder,DEN,LAC,13.7,3.0,1.4,0.58,22.5,1","R. Pass,LAC,DEN,9.8,1.2,5.1,0.42,22.5,1"
-].join("\n");
-
-var SAMPLE={ wr:WR_SAMPLE, te:TE_SAMPLE, rb:RB_SAMPLE };
-var SCHEMA={
-  wr:"Columns: name, team, opp(def), tpg, rzTpg, tdRate(TD/game), teamTotal, active(1/0)",
-  te:"Columns: name, team, opp(def), tpg, rzTpg, tdRate(TD/game), teamTotal, active(1/0)",
-  rb:"Columns: name, team, opp(def), cpg, rzCpg, tpg(rec), tdRate(TD/game), teamTotal, active(1/0)"
-};
-
-var pos="wr", view="board", sortMode="overall", onlyActive=true;
-var defMap={};
-
-function parseDef(txt){
-  var m={};
-  txt.trim().split(/\n+/).forEach(function(l){
-    var p=l.split(",").map(function(s){return s.trim();});
-    if(p.length<6) return;
-    m[p[0].toUpperCase()]={ wr:+p[1], rb:+p[2], te:+p[3], rz:+p[4], funnel:+p[5] };
-  });
-  return m;
-}
-function fnum(x,d){ x=parseFloat(x); return isNaN(x)?d:x; }
-function isAct(x){ if(x===undefined||x==="") return true; return !(/^0$|^n$|^no$|^out$/i.test((""+x).trim())); }
-
-function parsePlayers(txt,pos){
-  var out=[];
-  txt.trim().split(/\n+/).forEach(function(l){
-    var p=l.split(",").map(function(s){return s.trim();});
-    if(pos==="rb"){
-      if(p.length<8) return;
-      out.push({name:p[0],team:p[1],opp:(p[2]||"").toUpperCase(),cpg:fnum(p[3],0),
-        rzCpg:fnum(p[4],0),tpg:fnum(p[5],0),tdRate:fnum(p[6],0),total:fnum(p[7],23),
-        active:isAct(p[8])});
-    } else {
-      if(p.length<7) return;
-      out.push({name:p[0],team:p[1],opp:(p[2]||"").toUpperCase(),tpg:fnum(p[3],0),
-        rzTpg:fnum(p[4],0),tdRate:fnum(p[5],0),total:fnum(p[6],23),active:isAct(p[7])});
-    }
-  });
-  return out;
-}
-
-function factor(r,w){ return 1 + w*(r-1); }
-function compute(pl,pos){
-  var a=CFG.avg[pos], w=CFG.w;
-  var d=defMap[pl.opp]||{wr:a.defTd,rb:a.defTd,te:a.defTd,rz:0.55,funnel:0};
-  var volRaw,rzRaw;
-  if(pos==="rb"){ volRaw=(pl.cpg+pl.tpg*0.6)/a.vol; rzRaw=pl.rzCpg/a.rz; }
-  else { volRaw=pl.tpg/a.vol; rzRaw=pl.rzTpg/a.rz; }
-  var volMult=factor(volRaw,w.vol), rzMult=factor(rzRaw,w.rz),
-      formMult=factor(pl.tdRate/a.form,w.form);
-  var oppMult=volMult*rzMult*formMult;
-  var defAllow=d[pos];
-  var defMult=factor(defAllow/a.defTd,w.def);
-  var sign=(pos==="rb")?-1:1;
-  defMult*=(1+0.15*sign*(d.funnel||0)*Math.min(1,w.def+0.2));
-  defMult*=factor((d.rz||0.55)/0.55,w.def*0.5);
-  var totMult=factor(pl.total/CFG.avgTotal,w.tot);
-  var lam=Math.max(0.02,Math.min(2.0,CFG.base[pos]*oppMult*defMult*totMult));
-  return {lam:lam,prob:1-Math.exp(-lam),oppMult:oppMult,defMult:defMult,totMult:totMult,
-    volMult:volMult,rzMult:rzMult,defAllow:defAllow,funnel:d.funnel||0};
-}
-function american(p){ if(p<=0)return"—"; return p>=0.5?"-"+Math.round(p/(1-p)*100):"+"+Math.round((1-p)/p*100); }
-function probColor(p){ return p>=0.45?"var(--good)":p>=0.35?"#9fe6b8":p>=0.25?"var(--warn)":"var(--mut)"; }
-function matchup(dm){
-  if(dm>=1.15) return {l:"SMASH matchup",bg:"#123020",c:"var(--good)"};
-  if(dm>=1.05) return {l:"GOOD matchup",bg:"#16281c",c:"#9fe6b8"};
-  if(dm>=0.97) return {l:"NEUTRAL matchup",bg:"#2a2712",c:"var(--warn)"};
-  return {l:"TOUGH matchup",bg:"#301518",c:"var(--bad)"};
-}
-function tier(p){
-  if(p>=0.45) return {l:"ELITE",bg:"#123020",c:"var(--good)"};
-  if(p>=0.35) return {l:"STRONG",bg:"#16281c",c:"#9fe6b8"};
-  if(p>=0.25) return {l:"VALUE",bg:"#2a2712",c:"var(--warn)"};
-  return {l:"DART",bg:"#242b3d",c:"var(--mut)"};
-}
-function esc(s){ return (s||"").replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c];}); }
-
-function render(){
-  defMap=parseDef(document.getElementById("defCsv").value);
-  var players=parsePlayers(document.getElementById("playerCsv").value,pos);
-  if(onlyActive) players=players.filter(function(p){return p.active;});
-  players.forEach(function(p){ p._c=compute(p,pos); });
-  players.sort(function(a,b){
-    return sortMode==="matchup" ? b._c.defMult-a._c.defMult : b._c.prob-a._c.prob;
-  });
-
-  var html="";
-  if(!players.length){ document.getElementById("list").innerHTML='<p class="hint">No active players parsed — check the Data panel or toggle “Active only”.</p>'; return; }
-
-  if(view==="board"){
-    players.forEach(function(p,i){
-      var c=p._c, mg=matchup(c.defMult), tr=tier(c.prob), pc=probColor(c.prob);
-      var out=p.active?"":' <span class="meta" style="color:var(--bad)">OUT</span>';
-      html+='<div class="brow">'
-        +'<span class="rank">'+(i+1)+'</span>'
-        +'<div class="bmid">'
-          +'<div class="nm">'+esc(p.name)+out+'<span class="meta">'+esc(p.team)+' vs '+esc(p.opp)+'</span></div>'
-          +'<div class="badges">'
-            +'<span class="badge" style="background:'+mg.bg+';color:'+mg.c+'">'+mg.l+'</span>'
-            +'<span class="badge" style="background:'+tr.bg+';color:'+tr.c+'">'+tr.l+'</span>'
-          +'</div>'
-        +'</div>'
-        +'<span class="bprob" style="color:'+pc+'">'+Math.round(c.prob*100)+'%</span>'
-      +'</div>';
-    });
-  } else {
-    players.forEach(function(p,i){
-      var c=p._c, pc=probColor(c.prob);
-      var extra = pos==="rb" ? "car "+p.cpg+" · rzCar "+p.rzCpg+" · tgt "+p.tpg
-                             : "tgt "+p.tpg+" · rzTgt "+p.rzTpg;
-      html+='<details class="card"'+(i<3?" open":"")+'>'
-        +'<summary class="cardtop"><span class="rank">'+(i+1)+'</span>'
-          +'<span><span class="nm">'+esc(p.name)+'</span> <span class="meta">'+esc(p.team)+' vs '+esc(p.opp)+'</span><br>'
-          +'<span class="meta">'+extra+' · tot '+p.total+'</span></span>'
-          +'<span class="spacer"></span>'
-          +'<span><div class="prob" style="color:'+pc+'">'+(c.prob*100).toFixed(1)+'%</div>'
-          +'<div class="odds">'+american(c.prob)+' · fair '+(1/c.prob).toFixed(2)+'</div></span>'
-        +'</summary>'
-        +'<div class="math">'
-          +'<span>λ TDs <b>'+c.lam.toFixed(3)+'</b></span>'
-          +'<span>opportunity ×<b>'+c.oppMult.toFixed(2)+'</b></span>'
-          +'<span>&nbsp;· red-zone ×<b>'+c.rzMult.toFixed(2)+'</b></span>'
-          +'<span>&nbsp;· volume ×<b>'+c.volMult.toFixed(2)+'</b></span>'
-          +'<span>matchup ×<b>'+c.defMult.toFixed(2)+'</b></span>'
-          +'<span>&nbsp;· def TD allowed <b>'+c.defAllow.toFixed(2)+'</b></span>'
-          +'<span>&nbsp;· funnel <b>'+c.funnel.toFixed(2)+'</b></span>'
-          +'<span>team total ×<b>'+c.totMult.toFixed(2)+'</b></span>'
-        +'</div></details>';
-    });
-  }
-  document.getElementById("list").innerHTML=html;
-}
-
-function loadTab(p){
-  pos=p;
-  document.querySelectorAll(".tab").forEach(function(t){ t.classList.toggle("on",t.dataset.pos===p); });
-  document.getElementById("dataLabel").textContent=p.toUpperCase();
-  document.getElementById("schema").textContent=SCHEMA[p];
-  document.getElementById("playerCsv").value=(LIVE&&LIVE[p])?LIVE[p]:SAMPLE[p];
-  render();
-}
-document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click",function(){loadTab(t.dataset.pos);}); });
-document.querySelectorAll(".seg [data-view]").forEach(function(b){
-  b.addEventListener("click",function(){
-    view=b.dataset.view;
-    document.querySelectorAll(".seg [data-view]").forEach(function(x){x.classList.toggle("on",x===b);});
-    render();
-  });
-});
-document.querySelectorAll(".seg [data-sort]").forEach(function(b){
-  b.addEventListener("click",function(){
-    sortMode=b.dataset.sort;
-    document.querySelectorAll(".seg [data-sort]").forEach(function(x){x.classList.toggle("on",x===b);});
-    render();
-  });
-});
-document.getElementById("activeToggle").addEventListener("click",function(){
-  onlyActive=!onlyActive; this.classList.toggle("on",onlyActive);
-  this.textContent=onlyActive?"Active only":"Show all"; render();
-});
-
-function bindW(id,key){
-  var el=document.getElementById(id), out=document.getElementById(id+"v");
-  el.addEventListener("input",function(){ CFG.w[key]=+el.value; out.textContent=(+el.value).toFixed(2); render(); });
-  out.textContent=(+el.value).toFixed(2);
-}
-bindW("wRz","rz");bindW("wVol","vol");bindW("wDef","def");bindW("wTot","tot");bindW("wForm","form");
-document.getElementById("recompute").addEventListener("click",render);
-document.getElementById("recompute2").addEventListener("click",render);
-function dl(n,t){ var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"})); a.download=n; a.click(); }
-document.getElementById("exportPlayers").addEventListener("click",function(){ dl(pos+"_players.csv",document.getElementById("playerCsv").value); });
-document.getElementById("exportDef").addEventListener("click",function(){ dl("defenses.csv",document.getElementById("defCsv").value); });
-
-var LIVE=null;
-function setStatus(t){ document.getElementById("statusText").textContent=t; }
-function fetchLive(){
-  setStatus("Loading live nflverse data…");
-  fetch("/api/players",{cache:"no-store"})
-    .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
-    .then(function(d){
-      if(!d.ok) throw new Error(d.error||"no data");
-      LIVE={ wr:d.wr, rb:d.rb, te:d.te };
-      if(d.def) document.getElementById("defCsv").value=d.def;
-      var m=d.meta||{};
-      setStatus("LIVE — active roster "+m.rosterSeason+" · game logs "+m.statsSeason+" · week "+m.week+" · pulled "+m.generated);
-      loadTab(pos);
-    })
-    .catch(function(e){
-      LIVE=null;
-      document.getElementById("defCsv").value=DEF_SAMPLE;
-      setStatus("Live pull unavailable ("+e.message+") — showing sample data. Deploy the /api/players function on Cloudflare Pages to auto-fill real players.");
-      loadTab(pos);
-    });
-}
-document.getElementById("reloadLive").addEventListener("click",fetchLive);
-
-document.getElementById("defCsv").value=DEF_SAMPLE;
-fetchLive();
-</script>
+<script src="/build.js?v=20261219b"></script>
+<script src="/scheme.js?v=20261219b"></script>
+<script src="/app.js?v=20261219b"></script>
 </body>
 </html>

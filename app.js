@@ -1,0 +1,416 @@
+var W_DEFAULT={ rz:0.55, vol:0.15, def:0.6, tot:1.0, form:0.30, sch:1.0 };
+var CFG = {
+  base:{ wr:0.35, rb:0.47, te:0.28 },
+  avg:{
+    wr:{ vol:6.7, rz:0.35, form:0.36, defTd:0.89 },
+    te:{ vol:4.9, rz:0.27, form:0.29, defTd:0.43 },
+    rb:{ vol:13.5, rz:0.44, form:0.50, defTd:0.91 }
+  },
+  avgTotal:22.5, lgRz:0.55,
+  w:{ rz:W_DEFAULT.rz, vol:W_DEFAULT.vol, def:W_DEFAULT.def, tot:W_DEFAULT.tot, form:W_DEFAULT.form, sch:W_DEFAULT.sch }
+};
+
+var TEAMS=["ARI","ATL","BAL","BUF","CAR","CHI","CIN","CLE","DAL","DEN","DET","GB",
+"HOU","IND","JAX","KC","LV","LAC","LAR","MIA","MIN","NE","NO","NYG","NYJ","PHI",
+"PIT","SF","SEA","TB","TEN","WAS"];
+function seed(i,n){ var x=Math.sin(i*12.9898+n*78.233)*43758.5453; return ((x%1)+1)%1; }
+var DEF_SAMPLE = TEAMS.map(function(t,i){
+  return [t,(0.60+seed(i,1)*0.60).toFixed(2),(0.60+seed(i,2)*0.60).toFixed(2),
+    (0.25+seed(i,3)*0.40).toFixed(2),"0.60",(seed(i,5)*2-1).toFixed(2)].join(",");
+}).join("\n");
+var SAMPLE={
+  wr:["Sample WR A,LAR,SF,10.8,0.70,0.72,26.5,1","Sample WR B,MIA,BUF,9.6,0.45,0.41,24.0,1",
+      "Sample WR C,CIN,BAL,9.2,0.55,0.58,25.5,Q","Sample WR D,PHI,DAL,8.4,0.40,0.35,27.0,1"].join("\n"),
+  te:["Sample TE A,KC,LV,7.2,0.50,0.52,27.5,1","Sample TE B,BAL,CIN,6.1,0.40,0.45,26.0,1"].join("\n"),
+  rb:["Sample RB A,BAL,CIN,16.5,0.90,2.1,0.85,26.0,1","Sample RB B,PHI,DAL,17.2,0.80,3.4,0.78,27.0,1",
+      "Sample RB C,DET,GB,15.8,0.70,3.9,0.74,28.5,OUT"].join("\n")
+};
+var SCHEMA={
+  wr:"Columns: name, team, opp, targets/g, xTD/g (red-zone role), TD/g, teamTotal, status (1 / Q / D / OUT)",
+  te:"Columns: name, team, opp, targets/g, xTD/g (red-zone role), TD/g, teamTotal, status (1 / Q / D / OUT)",
+  rb:"Columns: name, team, opp, carries/g, xTD/g (red-zone role), targets/g, TD/g, teamTotal, status (1 / Q / D / OUT)"
+};
+
+var pos="wr", sortMode="prob", onlyActive=true, query="";
+var defMap={}, LIVE=null, SCH=null, LIVE_F=null, statusParts={main:"",scheme:""};
+var openSet={};   // keep dropdowns open across re-renders
+
+function parseDef(txt){
+  var m={};
+  txt.trim().split(/\n+/).forEach(function(l){
+    var p=l.split(",").map(function(s){return s.trim();});
+    if(p.length<6) return;
+    m[p[0].toUpperCase()]={ wr:+p[1], rb:+p[2], te:+p[3], rz:+p[4], funnel:+p[5],
+      blitz:p[6]!==undefined&&p[6]!==""?+p[6]:null, light:p[7]!==undefined&&p[7]!==""?+p[7]:null };
+  });
+  return m;
+}
+function fnum(x,d){ x=parseFloat(x); return isNaN(x)?d:x; }
+function isAct(x){ if(x===undefined||x==="") return true; return !(/^(0|n|no|out|d|doubtful|ir)$/i.test((""+x).trim())); }
+function injTag(x){ x=(""+(x||"")).trim().toUpperCase(); if(x==="Q"||x==="QUESTIONABLE") return "Q"; if(x==="D"||x==="DOUBTFUL") return "D"; if(/^(0|N|NO|OUT|IR)$/.test(x)) return "OUT"; return ""; }
+
+function parsePlayers(txt,pos){
+  var out=[];
+  txt.trim().split(/\n+/).forEach(function(l){
+    var p=l.split(",").map(function(s){return s.trim();});
+    if(pos==="rb"){
+      if(p.length<8) return;
+      out.push({name:p[0],team:p[1],opp:(p[2]||"").toUpperCase(),cpg:fnum(p[3],0),
+        rzCpg:fnum(p[4],0),tpg:fnum(p[5],0),tdRate:fnum(p[6],0),total:fnum(p[7],CFG.avgTotal),
+        active:isAct(p[8]),tag:injTag(p[8])});
+    } else {
+      if(p.length<7) return;
+      out.push({name:p[0],team:p[1],opp:(p[2]||"").toUpperCase(),tpg:fnum(p[3],0),
+        rzTpg:fnum(p[4],0),tdRate:fnum(p[5],0),total:fnum(p[6],CFG.avgTotal),active:isAct(p[7]),tag:injTag(p[7])});
+    }
+  });
+  return out;
+}
+
+function factor(r,w){ return Math.pow(Math.max(0.05,r),w); }
+function compute(pl,pos,info){
+  var a=CFG.avg[pos], w=CFG.w;
+  var d=defMap[pl.opp]||{wr:a.defTd,rb:a.defTd,te:a.defTd,rz:CFG.lgRz,funnel:0};
+  var volRaw,rzRaw;
+  if(pos==="rb"){ volRaw=(pl.cpg+pl.tpg*0.6)/a.vol; rzRaw=pl.rzCpg/a.rz; }
+  else { volRaw=pl.tpg/a.vol; rzRaw=pl.rzTpg/a.rz; }
+  var volMult=factor(volRaw,w.vol), rzMult=factor(rzRaw,w.rz), formMult=factor(pl.tdRate/a.form,w.form);
+  var oppMult=volMult*rzMult*formMult;
+  var defAllow=d[pos];
+  var tdMult=factor(defAllow/a.defTd,w.def);
+  var sign=(pos==="rb")?-1:1;
+  var funMult=(1+0.15*sign*(d.funnel||0)*Math.min(1,w.def+0.2));
+  var rzDef=(d.rz>0?d.rz:CFG.lgRz), rzMultD=factor(rzDef/CFG.lgRz,w.def*0.5);
+  var defMult=tdMult*funMult*rzMultD;
+  var totMult=factor(pl.total/CFG.avgTotal,w.tot);
+  // scheme fit: the player's own splits vs what this defense does most
+  var sf=null;
+  if(SCH && info && info.id){
+    var role=pos==="rb"? (pl.cpg/((pl.cpg+pl.tpg)||1)) : null;
+    sf=SCHEME.fit(SCH,info.id,pos,pl.opp,role);
+  }
+  var schMult=sf?factor(sf.fit,w.sch):1;
+  var core=CFG.base[pos]*oppMult*defMult*totMult;
+  var lam=Math.max(0.02,Math.min(2.0,core*schMult));
+  var lam0=Math.max(0.02,Math.min(2.0,core));
+  return {lam:lam,prob:1-Math.exp(-lam),prob0:1-Math.exp(-lam0),oppMult:oppMult,defMult:defMult,totMult:totMult,
+    volMult:volMult,rzMult:rzMult,formMult:formMult,defAllow:defAllow,funnel:d.funnel||0,rzDef:rzDef,
+    tdMult:tdMult,funMult:funMult,rzMultD:rzMultD,schMult:schMult,sf:sf};
+}
+function american(p){ if(p<=0)return"—"; return p>=0.5?"-"+Math.round(p/(1-p)*100):"+"+Math.round((1-p)/p*100); }
+function probColor(p){ return p>=0.45?"var(--accent)":p>=0.33?"var(--sky)":p>=0.22?"var(--gold)":"var(--mut)"; }
+function matchup(dm){
+  if(dm>=1.15) return {l:"SMASH matchup",c:"t-teal"};
+  if(dm>=1.05) return {l:"GOOD matchup",c:"t-sky"};
+  if(dm>=0.95) return {l:"NEUTRAL",c:"t-slate"};
+  return {l:"TOUGH matchup",c:"t-rose"};
+}
+function schemeTag(sf,w){
+  if(!sf) return "";
+  var pct=Math.round((Math.pow(sf.fit,w)-1)*100);
+  if(pct>=4) return '<span class="tg t-teal">SCHEME +'+pct+'%</span>';
+  if(pct<=-4) return '<span class="tg t-rose">SCHEME '+pct+'%</span>';
+  return "";
+}
+function pctS(x){ return Math.round(x*100)+"%"; }
+function ord(n){ var s=["th","st","nd","rd"], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
+function esc(s){ return (""+(s==null?"":s)).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+function fmtDay(d){ if(!d) return ""; var t=new Date(d+"T12:00:00"); return isNaN(t)?d:t.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}); }
+function cell(k,v,sub){ return '<div class="cell"><div class="k">'+k+'</div><div class="v">'+v+(sub?' <small>'+sub+'</small>':'')+'</div></div>'; }
+
+function dropdown(p,c,x){
+  var h="";
+  // this week
+  h+='<div class="blk"><h4>This week</h4><div class="grid">'
+    +cell("Opponent",(x.ha||"vs")+" "+esc(p.opp),x.day?fmtDay(x.day):"")
+    +cell("Team total",p.total,"Vegas")
+    +cell("Status",p.tag==="OUT"?"Out":p.tag==="D"?"Doubtful":p.tag==="Q"?"Questionable":"Active")
+    +cell("Fair odds",american(c.prob),(1/c.prob).toFixed(2)+" dec")
+    +'</div></div>';
+  // data
+  var g='';
+  if(pos==="rb"){ g+=cell("Carries / g",p.cpg)+cell("Targets / g",p.tpg)+cell("Expected TD / g",p.rzCpg); }
+  else { g+=cell("Targets / g",p.tpg)+cell("Expected TD / g",p.rzTpg); }
+  g+=cell("TD / g",p.tdRate,x.g?x.tds+" in "+x.g+" G":"");
+  g+=cell("vs "+esc(p.opp)+(x.yrs>1?" ("+x.yrs+" yrs)":""),x.vs?x.vs.td+" TD":"—",x.vs?"in "+x.vs.g+" G":"no games");
+  h+='<div class="blk"><h4>Season data</h4><div class="grid">'+g+'</div></div>';
+  // game logs: last 3 against this opponent, then last 5 games
+  h+='<div class="blk"><h4>Last 3 vs '+esc(p.opp)+'</h4>'+gameTable(x.vs3,false,"No games against "+esc(p.opp)+" in the last "+(x.yrs||1)+" seasons.")+'</div>';
+  h+='<div class="blk"><h4>Last 5 games</h4>'+gameTable(x.last5,true,"No game logs yet.")+'</div>';
+  // scheme
+  var d=defMap[p.opp]||{};
+  h+='<div class="blk"><h4>'+esc(p.opp)+' defensive scheme</h4>';
+  if(SCH && SCH.def[p.opp]){
+    var sd=SCH.def[p.opp], L=SCH.lg, sg='';
+    sg+=cell("Blitz rate",pctS(sd.blitz),ord(sd.blitzRank)+" · lg "+pctS(L.blitz));
+    if(pos==="rb") sg+=cell("Light boxes",pctS(sd.light),ord(sd.lightRank)+" · lg "+pctS(L.light));
+    sg+=cell("Red-zone TD% allowed",pctS(sd.rzRaw),ord(sd.rzRank)+" · "+sd.trips+" trips");
+    sg+=cell("Leans",(d.funnel||0)>0.15?"Pass funnel":(d.funnel||0)<-0.15?"Run funnel":"Balanced","by yards allowed");
+    h+='<div class="grid">'+sg+'</div>';
+    var sf=c.sf;
+    if(sf){
+      var lines=[];
+      if(sf.rec && (sf.rec.tb+sf.rec.tn)>0) lines.push('He draws <b>'+pctS(sf.rec.sb)+'</b> of targets on blitzes ('+sf.rec.tb+') and <b>'+pctS(sf.rec.sn)+'</b> without one ('+sf.rec.tn+').');
+      if(sf.rush) lines.push('He averages <b>'+(sf.rush.ypcL==null?"—":sf.rush.ypcL.toFixed(1))+'</b> yards a carry vs light boxes ('+sf.rush.cl+') and <b>'+(sf.rush.ypcS==null?"—":sf.rush.ypcS.toFixed(1))+'</b> vs 7+ in the box ('+sf.rush.cs+'). League: '+L.ypcLight.toFixed(1)+' and '+L.ypcLoaded.toFixed(1)+'.');
+      var pct=Math.round((c.schMult-1)*100);
+      lines.push('Scheme fit <b>×'+c.schMult.toFixed(2)+'</b>: '+(pct===0?"no change":(pct>0?"+":"")+pct+"%")+' to his TD odds. Without it: <b>'+(c.prob0*100).toFixed(1)+'%</b>.');
+      h+='<p class="note">'+lines.join(' ')+'</p>';
+    } else h+='<p class="note">Not enough charted snaps for his own splits, so scheme stays neutral.</p>';
+  } else h+='<p class="note">'+(SCH?"No charting for this defense yet.":"Scheme data still loading…")+'</p>';
+  h+='</div>';
+  // values / math
+  h+='<div class="blk"><h4>Values</h4><div class="math">'
+    +'λ expected TDs <b>'+c.lam.toFixed(3)+'</b> → <b>'+(c.prob*100).toFixed(1)+'%</b><br>'
+    +'base <b>'+CFG.base[pos].toFixed(3)+'</b><br>'
+    +'× opportunity <b>'+c.oppMult.toFixed(2)+'</b> (red zone '+c.rzMult.toFixed(2)+' · volume '+c.volMult.toFixed(2)+' · TD rate '+c.formMult.toFixed(2)+')<br>'
+    +'× matchup <b>'+c.defMult.toFixed(2)+'</b> (TDs allowed '+c.defAllow.toFixed(2)+'/g '+c.tdMult.toFixed(2)+' · funnel '+c.funMult.toFixed(2)+' · red zone '+c.rzMultD.toFixed(2)+')<br>'
+    +'× scheme fit <b>'+c.schMult.toFixed(2)+'</b><br>'
+    +'× team total <b>'+c.totMult.toFixed(2)+'</b>'
+    +'</div></div>';
+  return h;
+}
+
+function gameLabel(gm){
+  var cur=LIVE&&LIVE.meta?+LIVE.meta.season:0;
+  return (gm.s!==cur?"'"+String(gm.s).slice(2)+" ":"")+(gm.post?"Playoff ":"Wk ")+gm.wk;
+}
+function gameTable(list,showOpp,empty){
+  if(!list||!list.length) return '<p class="note">'+empty+'</p>';
+  var rb=pos==="rb", head='<tr><th>Game</th>'+(showOpp?'<th>Opp</th>':'')
+    +(rb?'<th>Car</th><th>Rush</th><th>Rec</th><th>Rec yds</th>':'<th>Tgt</th><th>Rec</th><th>Yds</th>')+'<th>TD</th></tr>';
+  var body=list.map(function(gm){
+    var td=gm.rtd+gm.utd;
+    return '<tr><td>'+gameLabel(gm)+'</td>'+(showOpp?'<td>'+esc(gm.opp)+'</td>':'')
+      +(rb?'<td>'+gm.car+'</td><td>'+gm.ru+'</td><td>'+gm.rec+'</td><td>'+gm.ry+'</td>':'<td>'+gm.tgt+'</td><td>'+gm.rec+'</td><td>'+gm.ry+'</td>')
+      +'<td class="'+(td>0?'td':'')+'">'+td+'</td></tr>';
+  }).join("");
+  return '<div class="gt"><table>'+head+body+'</table></div>';
+}
+
+function row(p,i,info){
+  var c=p._c, x=info[p.name+"|"+p.team]||{}, mg=matchup(c.defMult), key=pos+"|"+p.name+"|"+p.team;
+  var inj = p.tag==="OUT"?'<span class="tg t-rose">OUT</span>':p.tag==="D"?'<span class="tg t-rose">DOUBTFUL</span>':p.tag==="Q"?'<span class="tg t-gold">Q</span>':"";
+  return '<details class="pc'+(i<15?' top15':'')+'" data-k="'+esc(key)+'"'+(openSet[key]?' open':'')+'>'
+    +'<summary><span class="rank">'+(i+1)+'</span>'
+    +'<div class="mid"><div class="nm">'+esc(p.name)+'</div>'
+    +'<div class="sub">'+esc(p.team)+' '+(x.ha||"vs")+' '+esc(p.opp)+(x.day?' · '+fmtDay(x.day):'')+'</div>'
+    +'<div class="tags"><span class="tg '+mg.c+'">'+mg.l+'</span>'+schemeTag(c.sf,CFG.w.sch)+inj+'</div></div>'
+    +'<div class="pr"><div class="pv" style="color:'+probColor(c.prob)+'">'+Math.round(c.prob*100)+'%</div><div class="po">'+american(c.prob)+'</div></div>'
+    +'<span class="chev">›</span></summary>'
+    +'<div class="dd" data-lazy="1"></div></details>';
+}
+
+var CUR=[];  // current sorted list, for lazy dropdowns
+function render(){
+  defMap=parseDef(document.getElementById("defCsv").value);
+  var info=(LIVE&&LIVE.info)||{};
+  var players=parsePlayers(document.getElementById("playerCsv").value,pos);
+  if(onlyActive) players=players.filter(function(p){return p.active;});
+  players.forEach(function(p){ p._c=compute(p,pos,info[p.name+"|"+p.team]); });
+  players.sort(function(a,b){
+    if(sortMode==="matchup") return b._c.defMult-a._c.defMult || b._c.prob-a._c.prob;
+    if(sortMode==="scheme") return b._c.schMult-a._c.schMult || b._c.prob-a._c.prob;
+    return b._c.prob-a._c.prob;
+  });
+  players.forEach(function(p,i){ p._rank=i; });
+  CUR=players;
+  var el=document.getElementById("list");
+  if(!players.length){ el.innerHTML='<div class="list"><div class="empty">No players parsed. Check the data panel or turn off “Active only”.</div></div>'; return; }
+  var q=query.trim().toLowerCase(), html="";
+  if(sortMode==="game"){
+    var shown=q?players.filter(function(p){ return (p.name+" "+p.team+" "+p.opp).toLowerCase().indexOf(q)>=0; }):players;
+    el.innerHTML=gamesView(shown,info,q);
+    el.querySelectorAll("details.pc[open]").forEach(fillDD);
+    return;
+  }
+  if(q){
+    var hits=players.filter(function(p){ return (p.name+" "+p.team+" "+p.opp).toLowerCase().indexOf(q)>=0; });
+    html+='<div class="sec"><span>Matches</span><small>'+hits.length+' of '+players.length+'</small></div>';
+    html+=hits.length?'<div class="list">'+hits.map(function(p){ return row(p,p._rank,info); }).join("")+'</div>':'<div class="list"><div class="empty">No '+pos.toUpperCase()+' matches “'+esc(query)+'”.</div></div>';
+  } else {
+    var label={prob:"Top 15 TD picks",matchup:"Top 15 matchups",scheme:"Top 15 scheme fits"}[sortMode];
+    html+='<div class="sec"><span>'+label+'</span><small>tap a player for data and values</small></div>';
+    html+='<div class="list">'+players.slice(0,15).map(function(p){ return row(p,p._rank,info); }).join("")+'</div>';
+    if(players.length>15){
+      html+='<div class="sec"><span>All other '+pos.toUpperCase()+'s</span><small>'+(players.length-15)+' more</small></div>';
+      html+='<div class="list">'+players.slice(15).map(function(p){ return row(p,p._rank,info); }).join("")+'</div>';
+    }
+  }
+  el.innerHTML=html;
+  el.querySelectorAll("details.pc[open]").forEach(fillDD);
+}
+// group the current tab's players by game: tap a game to see everyone in it
+var openGames={};
+function gamesView(list,info,q){
+  if(!list.length) return '<div class="list"><div class="empty">No '+pos.toUpperCase()+' matches “'+esc(query)+'”.</div></div>';
+  var G={};
+  list.forEach(function(p){
+    var x=info[p.name+"|"+p.team]||{}, home=x.ha==="@"?p.opp:p.team, away=x.ha==="@"?p.team:p.opp;
+    var k=(x.day||"")+"|"+away+"|"+home;
+    var g=G[k]||(G[k]={k:k,day:x.day||"",home:home,away:away,tot:{},ps:[]});
+    g.ps.push(p); if(!g.tot[p.team]) g.tot[p.team]=p.total;
+  });
+  var games=Object.keys(G).map(function(k){ return G[k]; });
+  games.sort(function(a,b){ return a.day<b.day?-1:a.day>b.day?1:(a.away+a.home<b.away+b.home?-1:1); });
+  var html='<div class="sec"><span>'+games.length+' games</span><small>tap a game to see its '+pos.toUpperCase()+'s</small></div><div class="list">';
+  games.forEach(function(g){
+    g.ps.sort(function(a,b){ return b._c.prob-a._c.prob; });
+    var top=g.ps[0], gk=pos+"|"+g.k, open=openGames[gk]||!!q;
+    var tt=[g.away,g.home].map(function(t){ return g.tot[t]?t+' '+g.tot[t]:''; }).filter(Boolean).join(' · ');
+    html+='<details class="gm" data-g="'+esc(gk)+'"'+(open?' open':'')+'>'
+      +'<summary><div class="mid"><div class="nm">'+esc(g.away)+' @ '+esc(g.home)+'</div>'
+      +'<div class="sub">'+(g.day?fmtDay(g.day):'')+(tt?' · '+tt:'')+'</div>'
+      +'<div class="sub">Top pick: <b>'+esc(top.name)+'</b> '+Math.round(top._c.prob*100)+'%</div></div>'
+      +'<span class="cnt">'+g.ps.length+'</span><span class="chev">›</span></summary>'
+      +'<div class="gl">'+g.ps.map(function(p,i){ return row(p,i,info); }).join("")+'</div></details>';
+  });
+  return html+'</div>';
+}
+function fillDD(det){
+  var dd=det.querySelector(".dd"); if(!dd || !dd.dataset.lazy) return;
+  var k=det.dataset.k, info=(LIVE&&LIVE.info)||{};
+  var p=CUR.filter(function(x){ return pos+"|"+x.name+"|"+x.team===k; })[0]; if(!p) return;
+  dd.innerHTML=dropdown(p,p._c,info[p.name+"|"+p.team]||{}); delete dd.dataset.lazy;
+}
+document.getElementById("list").addEventListener("toggle",function(e){
+  var det=e.target; if(!det.classList) return;
+  if(det.classList.contains("gm")){ if(det.open) openGames[det.dataset.g]=1; else delete openGames[det.dataset.g]; return; }
+  if(!det.classList.contains("pc")) return;
+  if(det.open){ openSet[det.dataset.k]=1; fillDD(det); } else delete openSet[det.dataset.k];
+},true);
+
+function loadTab(p){
+  pos=p;
+  document.querySelectorAll(".tab").forEach(function(t){ t.classList.toggle("on",t.dataset.pos===p); });
+  document.getElementById("dataLabel").textContent=p.toUpperCase();
+  document.getElementById("schema").textContent=SCHEMA[p];
+  document.getElementById("playerCsv").value=(LIVE&&LIVE[p])?LIVE[p]:SAMPLE[p];
+  render();
+}
+document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click",function(){ loadTab(t.dataset.pos); window.scrollTo({top:0}); }); });
+document.getElementById("sort").addEventListener("change",function(){ sortMode=this.value; render(); });
+var qt=null;
+document.getElementById("q").addEventListener("input",function(){ var v=this.value; clearTimeout(qt); qt=setTimeout(function(){ query=v; render(); },120); });
+document.getElementById("activeToggle").addEventListener("click",function(){
+  onlyActive=!onlyActive; this.classList.toggle("on",onlyActive);
+  this.textContent=onlyActive?"Active only":"Showing all"; render();
+});
+
+var W_IDS={wRz:"rz",wVol:"vol",wDef:"def",wTot:"tot",wForm:"form",wSch:"sch"};
+function bindW(id,key){
+  var el=document.getElementById(id), out=document.getElementById(id+"v");
+  el.addEventListener("input",function(){ CFG.w[key]=+el.value; out.textContent=(+el.value).toFixed(2); render(); });
+  out.textContent=(+el.value).toFixed(2);
+}
+Object.keys(W_IDS).forEach(function(id){ bindW(id,W_IDS[id]); });
+document.getElementById("resetW").addEventListener("click",function(e){
+  e.preventDefault();
+  Object.keys(W_IDS).forEach(function(id){ var k=W_IDS[id]; CFG.w[k]=W_DEFAULT[k];
+    document.getElementById(id).value=W_DEFAULT[k]; document.getElementById(id+"v").textContent=W_DEFAULT[k].toFixed(2); });
+  render();
+});
+document.getElementById("recompute").addEventListener("click",render);
+document.getElementById("recompute2").addEventListener("click",render);
+function dl(n,t){ var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"})); a.download=n; a.click(); }
+document.getElementById("exportPlayers").addEventListener("click",function(){ dl(pos+"_players.csv",document.getElementById("playerCsv").value); });
+document.getElementById("exportDef").addEventListener("click",function(){ dl("defenses.csv",document.getElementById("defCsv").value); });
+
+// ---------- live pull ----------
+function setPill(t,cls){ var p=document.getElementById("pill"); p.textContent=t; p.className="pill"+(cls?" "+cls:""); }
+function showStatus(){
+  document.getElementById("statusText").innerHTML=statusParts.main+(statusParts.scheme?' '+statusParts.scheme:'');
+}
+function todayET(){ return new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"}); }
+function seasonFor(d){ var y=+d.slice(0,4), m=+d.slice(5,7); return m<=2? y-1 : y; }
+function dataUrl(f,season){ return "/api/data?f="+f+(season?"&season="+season:""); }
+function getRaw(f,season){
+  return fetch(dataUrl(f,season)).then(function(r){ if(!r.ok) throw new Error(f+" HTTP "+r.status); return r; });
+}
+// small files: give up after 30s and try once more, so one stalled download can't freeze the board
+function getFile(f,season,tries){
+  if(tries==null) tries=1;
+  var ctl=typeof AbortController!=="undefined"?new AbortController():null;
+  var timer=ctl?setTimeout(function(){ ctl.abort(); },30000):null;
+  return fetch(dataUrl(f,season),ctl?{signal:ctl.signal}:undefined)
+    .then(function(r){ if(!r.ok) throw new Error(f+" HTTP "+r.status); return r.text(); })
+    .then(function(t){ clearTimeout(timer); return t; },
+          function(e){ clearTimeout(timer); if(tries>0) return getFile(f,season,tries-1); throw e; });
+}
+function pullSeason(season,onStep){
+  var files={roster:true,stats:true,sched:false,inj:true,ep:true}, optional={inj:1,ep:1};
+  var done=0, keys=Object.keys(files), F={};
+  return Promise.all(keys.map(function(k){
+    return getFile(k, files[k]?season:null)
+      .then(function(t){ F[k]=t; })
+      .catch(function(e){ if(!optional[k]) throw e; F[k]=null; })
+      .then(function(){ done++; onStep(done,keys.length); });
+  })).then(function(){ return F; });
+}
+
+function applyScheme(S){
+  SCH=S; CFG.lgRz=S.lg.rz;
+  var base=(LIVE&&LIVE.def)||document.getElementById("defCsv").value;
+  document.getElementById("defCsv").value=base.trim().split(/\n+/).map(function(l){
+    var p=l.split(","), d=S.def[(p[0]||"").trim().toUpperCase()]; if(!d) return l;
+    p[4]=d.rz.toFixed(3); p.length=6; p.push(d.blitz.toFixed(3), d.light.toFixed(3)); return p.join(",");
+  }).join("\n");
+}
+function loadScheme(season){
+  statusParts.scheme='<span id="schSt">· Loading defensive scheme data…</span>'; showStatus();
+  return getFile("ftn",season).then(function(ftn){
+    var acc=new SCHEME.Acc(ftn,BUILD.parseCSV);
+    return getRaw("pbp",season).then(function(r){
+      var total=+r.headers.get("content-length")||0;
+      return SCHEME.stream(r,acc,function(){ var s=document.getElementById("schSt"); if(s) s.textContent="· Reading play-by-play for scheme data…"; });
+    });
+  }).then(function(acc){
+    var S=acc.finish(); if(!S.teams) throw new Error("no charted plays");
+    applyScheme(S);
+    statusParts.scheme='· Scheme: FTN charting through week <b>'+S.ftnWeek+'</b>.'; showStatus();
+    render();
+  }).catch(function(e){
+    statusParts.scheme='· Scheme data unavailable ('+esc(e.message)+'), so scheme fit stays neutral.'; showStatus();
+  });
+}
+
+function fetchLive(){
+  setPill("Loading…"); statusParts={main:"Loading live NFL data…",scheme:""}; showStatus();
+  var today=todayET(), season=seasonFor(today), usedSeason=season, F_CUR;
+  var step=function(d,n){ statusParts.main="Loading live NFL data… "+d+"/"+n+" files"; showStatus(); };
+  pullSeason(season,step)
+    .catch(function(){ usedSeason=season-1; return pullSeason(season-1,step); })
+    .then(function(F){
+      F_CUR=F; statusParts.main="Crunching "+usedSeason+" stats…"; showStatus();
+      return new Promise(function(res){ setTimeout(function(){ res(BUILD.build(F,today)); },20); });
+    })
+    .then(function(d){
+      if(!d.ok || !d.wr) throw new Error("no players built");
+      LIVE=d; LIVE_F=F_CUR;
+      ["wr","rb","te"].forEach(function(k){ CFG.avg[k]=d.avg[k]; CFG.base[k]=d.base[k]; });
+      CFG.avgTotal=d.avgTotal;
+      document.getElementById("defCsv").value=d.def;
+      var m=d.meta;
+      setPill("LIVE ↻","live");
+      statusParts.main='<b>'+m.season+'</b> rosters · stats through week <b>'+m.statsThrough+'</b> (last game '+fmtDay(m.lastGame)+') · next games from week <b>'+m.week+'</b>'
+        +(m.hasEp?'':' · expected-TD feed unavailable, using TD rate')
+        +' · pulled '+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+      showStatus();
+      loadTab(pos);
+      // second pass: the two seasons before (game logs and history vs this opponent), then scheme data
+      Promise.all([(+m.season)-1,(+m.season)-2].map(function(y){ return getFile("stats",y).catch(function(){ return null; }); }))
+        .then(function(t){
+          LIVE_F.prev=t[0]; LIVE_F.prev2=t[1];
+          var d2=BUILD.build(LIVE_F,today); if(d2.ok){ LIVE.info=d2.info; render(); }
+        }).catch(function(){}).then(function(){ return loadScheme(m.season); });
+    })
+    .catch(function(e){
+      LIVE=null;
+      document.getElementById("defCsv").value=DEF_SAMPLE;
+      setPill("Sample ↻","bad");
+      statusParts={main:"Live pull unavailable ("+esc(e.message)+"). Showing sample data, not real players. Tap the pill to try again.",scheme:""}; showStatus();
+      loadTab(pos);
+    });
+}
+document.getElementById("pill").addEventListener("click",fetchLive);
+document.getElementById("defCsv").value=DEF_SAMPLE;
+fetchLive();
