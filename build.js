@@ -159,6 +159,7 @@ var BUILD = (function(){
       var p=ros[id]; if(p.status!=="ACT" && p.status!=="INA") return;
       var L=logs[id]; if(!L||!L.length) return;
       var nx=next[p.team]; if(!nx) return;                   // bye / no game left
+      if(nx.week!==boardWeek) return;                        // only this NFL week's games (teams already done or on bye wait for next week)
       L.sort(function(a,b){return a.wk-b.wk;});
       // players who missed the team's last 3 games stay on the board, flagged with the week they last played
       var rw=recentTeamWeeks[p.team]||[], playedRecent=L.some(function(x){ return rw.indexOf(x.wk)>=0; });
