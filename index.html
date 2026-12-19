@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#060a07">
+<meta name="theme-color" content="#05080f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>NFL Week · Anytime TD Board</title>
@@ -178,21 +178,21 @@
   .empty{padding:18px;color:var(--mut);font-size:13px;text-align:center}
   .foot{color:var(--dim);font-size:11px;text-align:center;margin:18px 0 4px}
 
-  /* ===== neon look: near-black green, neon green accent, spaced caps ===== */
+  /* ===== neon look: near-black navy, electric blue accent, spaced caps ===== */
   :root{
-    --bg:#060a07; --surface:#0c130e; --surface2:#101a13; --line:#18261c; --line2:#23402c;
-    --txt:#e6f4ea; --mut:#86a191; --dim:#587062;
-    --accent:#3dff72; --accentInk:#03140a; --accentSoft:rgba(61,255,114,.11); --glow:rgba(61,255,114,.35);
-    --sky:#7ee0c3; --skySoft:rgba(126,224,195,.11);
-    --topBg:rgba(6,10,7,.92);
+    --bg:#05080f; --surface:#0b1220; --surface2:#0f182b; --line:#17233a; --line2:#22365a;
+    --txt:#e6eef9; --mut:#8ea0bd; --dim:#5b6b88;
+    --accent:#38b6ff; --accentInk:#021222; --accentSoft:rgba(56,182,255,.12); --glow:rgba(56,182,255,.40);
+    --sky:#a5b4fc; --skySoft:rgba(165,180,252,.12);
+    --topBg:rgba(5,8,15,.92);
     --head:"DIN Condensed","DIN Alternate","Bahnschrift","Roboto Condensed","Arial Narrow",-apple-system,sans-serif;
   }
   :root[data-theme="light"]{
-    --bg:#f2f6f3; --surface:#ffffff; --surface2:#eaf2ec; --line:#d6e3da; --line2:#b9d3c1;
-    --txt:#0b1a10; --mut:#4c6656; --dim:#6f8679;
-    --accent:#0e9f3e; --accentInk:#ffffff; --accentSoft:rgba(14,159,62,.10); --glow:rgba(14,159,62,.25);
-    --sky:#0f766e; --skySoft:rgba(15,118,110,.10);
-    --topBg:rgba(242,246,243,.94);
+    --bg:#f2f5fb; --surface:#ffffff; --surface2:#e9f0fa; --line:#d5deec; --line2:#b6c8e4;
+    --txt:#0a1426; --mut:#4b5d7a; --dim:#6b7a94;
+    --accent:#0b74d1; --accentInk:#ffffff; --accentSoft:rgba(11,116,209,.10); --glow:rgba(11,116,209,.25);
+    --sky:#4f46e5; --skySoft:rgba(79,70,229,.10);
+    --topBg:rgba(242,245,251,.94);
   }
   body{background:radial-gradient(1200px 520px at 50% -220px,var(--accentSoft),transparent 70%),var(--bg);background-attachment:fixed}
   :root[data-theme="light"] body{background:radial-gradient(1200px 500px at 50% -200px,var(--accentSoft),transparent 70%),var(--bg)}
@@ -247,8 +247,8 @@
   .t-teal{border:1px solid var(--accent);box-shadow:0 0 8px -4px var(--glow)}
   .t-teal::before{content:"\25C6  ";font-size:8px}
   .pr{min-width:60px;padding:7px 8px;border:1px solid var(--line2);border-radius:9px;background:var(--surface2);text-align:center}
-  .top15 .pr{border-color:rgba(61,255,114,.45);background:var(--accentSoft)}
-  :root[data-theme="light"] .top15 .pr{border-color:rgba(14,159,62,.45)}
+  .top15 .pr{border-color:rgba(56,182,255,.5);background:var(--accentSoft)}
+  :root[data-theme="light"] .top15 .pr{border-color:rgba(11,116,209,.45)}
   .pv{font:700 20px/1 var(--head);letter-spacing:.02em}
   .po{font:600 10px/1 var(--mono);margin-top:4px}
 
@@ -356,8 +356,8 @@
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261219m"></script>
-<script src="/scheme.js?v=20261219m"></script>
-<script src="/app.js?v=20261219m"></script>
+<script src="/build.js?v=20261219n"></script>
+<script src="/scheme.js?v=20261219n"></script>
+<script src="/app.js?v=20261219n"></script>
 </body>
 </html>
