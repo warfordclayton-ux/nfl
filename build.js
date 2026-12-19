@@ -39,7 +39,8 @@ var BUILD = (function(){
       if(pos!=="WR"&&pos!=="RB"&&pos!=="TE") continue;
       var id=r[rh.gsis_id]; if(!id) continue;
       rosWeek=Math.max(rosWeek, num(r[rh.week]));
-      ros[id]={ name:clean(r[rh.full_name]), team:tm(r[rh.team]), pos:pos, status:r[rh.status] };
+      var hs=r[rh.headshot_url]||""; if(!/^https:\/\/static\.www\.nfl\.com\//.test(hs)) hs="";
+      ros[id]={ name:clean(r[rh.full_name]), team:tm(r[rh.team]), pos:pos, status:r[rh.status], hs:hs };
     }
 
     // ---- schedule: next unplayed game per team + Vegas implied totals ----
@@ -272,7 +273,7 @@ var BUILD = (function(){
     };
     var info={};
     ["WR","RB","TE"].forEach(function(P){ pool[P].forEach(function(o){ var G=games[o.id]||[];
-      info[o.name+"|"+o.team]={id:o.id,g:o.g,tds:o.tds,day:o.day,ha:o.ha,vs:o.vs,cpg:o.cpg,tpg:o.tpg,yrs:histYears,
+      info[o.name+"|"+o.team]={id:o.id,hs:(ros[o.id]&&ros[o.id].hs)||"",g:o.g,tds:o.tds,day:o.day,ha:o.ha,vs:o.vs,cpg:o.cpg,tpg:o.tpg,yrs:histYears,
         lastWk:o.lastWk,missed:o.missed,ina:o.ina,injHist:o.injHist,hasRw:hasRw,recpg:o.recpg,rypg:o.rypg,rupg:o.rupg,dRec:o.dRec,dRush:o.dRush,
         last5:G.slice(0,5), vs3:G.filter(function(x){ return x.opp===o.opp; }).slice(0,3)}; }); });
 

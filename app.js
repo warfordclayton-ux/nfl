@@ -251,12 +251,17 @@ function projLine(p,x){
                            : [f1(pr.rec)+' rec', Math.round(pr.ry)+' yds'];
   return '<div class="proj">Proj: '+parts.join(' · ')+'</div>';
 }
+// round headshot with a ring; initials when the roster has no photo
+function avatar(p,x){
+  var ini=esc(p.name.split(/\s+/).filter(function(w){ return /^[A-Za-z]/.test(w) && !/^(Jr|Sr|II|III|IV)\.?$/.test(w); }).slice(0,2).map(function(w){ return w.charAt(0); }).join("").toUpperCase());
+  return '<span class="av" data-i="'+ini+'">'+(x.hs?'<img src="'+esc(x.hs.replace("/f_auto,q_auto/","/f_auto,q_auto,w_96,h_96,c_thumb,g_face/"))+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</span>';
+}
 function row(p,i,info){
   var c=p._c, x=info[p.name+"|"+p.team]||{}, mg=matchup(c.defMult), key=p.pos+"|"+p.name+"|"+p.team;
   var inj = p.tag==="OUT"?'<span class="tg t-rose">OUT</span>':p.tag==="D"?'<span class="tg t-rose">DOUBTFUL</span>':p.tag==="Q"?'<span class="tg t-gold">'+(x.ina?'INACTIVE LAST GAME':'Q')+'</span>':"";
   if(x.missed && x.lastWk) inj+='<span class="tg t-gold">LAST PLAYED WK '+x.lastWk+'</span>';
   return '<details class="pc'+(i<15?' top15':'')+'" data-k="'+esc(key)+'"'+(openSet[key]?' open':'')+'>'
-    +'<summary><span class="rank">'+(i+1)+'</span>'
+    +'<summary><span class="rank">'+(i+1)+'</span>'+avatar(p,x)
     +'<div class="mid"><div class="nm">'+esc(p.name)+'</div>'
     +'<div class="sub">'+esc(p.team)+' '+(x.ha||"vs")+' '+esc(p.opp)+(x.day?' · '+fmtDay(x.day):'')+'</div>'
     +projLine(p,x)
@@ -332,8 +337,8 @@ function gamesView(list,info,q){
     var top=g.ps[0], gk=g.k;
     var tt=[g.away,g.home].map(function(t){ return g.tot[t]?t+' '+g.tot[t]:''; }).filter(Boolean).join(' · ');
     var first=q?g.ps:g.ps.slice(0,GAME_TOP), rest=q?[]:g.ps.slice(GAME_TOP);
-    html+='<div class="gcard'+(!q&&isShut(gk)?' shut':'')+'"><div class="ghead" data-g="'+esc(gk)+'" role="button" aria-label="Shrink or expand this game"><div class="mid"><div class="nm">'+esc(g.away)+' @ '+esc(g.home)+'</div>'
-      +'<div class="sub">'+(g.day?fmtDay(g.day):'')+(tt?' · '+tt:'')+' · '+g.ps.length+' players</div>'
+    html+='<div class="gcard'+(!q&&isShut(gk)?' shut':'')+'"><div class="ghead" data-g="'+esc(gk)+'" role="button" aria-label="Shrink or expand this game"><div class="mid"><div class="nm">'+esc(g.away)+' <i>@</i> '+esc(g.home)+'<span class="gtag">'+g.ps.length+' players</span></div>'
+      +'<div class="sub">'+(g.day?fmtDay(g.day):'')+(tt?' · '+tt:'')+'</div>'
       +wxLine(WX[gk])
       +'<div class="sub tp">Top pick: <b>'+esc(top.name)+'</b> '+top.pos.toUpperCase()+'</div></div>'
       +'<div class="best" style="color:'+probColor(top._c.prob)+'">'+Math.round(top._c.prob*100)+'%</div><span class="chev">›</span></div>'
@@ -397,7 +402,12 @@ if(window.matchMedia){
   var mq=matchMedia("(prefers-color-scheme: light)"), onMq=function(e){ if(!savedTheme()) applyTheme(e.matches?"light":"dark"); };
   if(mq.addEventListener) mq.addEventListener("change",onMq); else if(mq.addListener) mq.addListener(onMq);
 }
-document.getElementById("sort").addEventListener("change",function(){ sortMode=this.value; render(); });
+function syncTabs(){ [].forEach.call(document.querySelectorAll("#tabs button"),function(b){ var on=b.getAttribute("data-s")===sortMode; b.classList.toggle("on",on); b.setAttribute("aria-pressed",on?"true":"false"); });
+  var sl=document.getElementById("sortLbl"); if(sl) sl.textContent={game:"sorted by game",prob:"sorted by TD odds",matchup:"sorted by matchup",scheme:"sorted by scheme fit"}[sortMode]||""; }
+document.getElementById("sort").addEventListener("change",function(){ sortMode=this.value; syncTabs(); render(); });
+document.getElementById("tabs").addEventListener("click",function(e){ var b=e.target.closest("button[data-s]"); if(!b) return;
+  var sel=document.getElementById("sort"); sel.value=b.getAttribute("data-s"); sel.dispatchEvent(new Event("change")); });
+syncTabs();
 var qt=null;
 document.getElementById("q").addEventListener("input",function(){ var v=this.value; clearTimeout(qt); qt=setTimeout(function(){ query=v; render(); },120); });
 document.getElementById("activeToggle").addEventListener("click",function(){
@@ -546,6 +556,8 @@ function setTitle(week,type){
   var label=round||("WEEK "+week);
   if(!week && !round) return;
   document.getElementById("title").innerHTML='NFL <span>'+esc(label)+'</span>';
+  var wt=document.getElementById("wkTile"); if(wt){ wt.innerHTML='<small>\u2019'+String(seasonFor(todayET())).slice(2)+'</small>'+esc(round?type:String(week)); wt.hidden=false; }
+  var wl=document.getElementById("wkLine"); if(wl) wl.firstChild.textContent=seasonFor(todayET())+' \u00b7 '+label+' \u00b7 ';
   document.title="NFL "+(round?round.charAt(0)+round.slice(1).toLowerCase():"Week "+week)+" · Anytime TD Board";
 }
 
