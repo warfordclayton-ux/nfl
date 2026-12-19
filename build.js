@@ -54,14 +54,18 @@ var BUILD = (function(){
       var T=num(g[gh.total_line]), S=num(g[gh.spread_line]);
       var sortk=day+" "+(g[gh.gametime]||"");
       var info={ week:+g[gh.week], day:day, type:g[gh.game_type], k:sortk };
+      var gm={ away:away, home:home, day:day, time:g[gh.gametime]||"", roof:(g[gh.roof]||"").toLowerCase(), sid:g[gh.stadium_id]||"", stadium:clean(g[gh.stadium]), week:info.week };
       [[home,away,T>0?T/2+S/2:0,"vs"],[away,home,T>0?T/2-S/2:0,"@"]].forEach(function(x){
         if(!next[x[0]] || sortk<next[x[0]].k){
-          next[x[0]]={ opp:x[1], total:r2(x[2]), ha:x[3], week:info.week, day:info.day, type:info.type, k:sortk };
+          next[x[0]]={ opp:x[1], total:r2(x[2]), ha:x[3], week:info.week, day:info.day, type:info.type, k:sortk, gm:gm };
         }
       });
     }
     var weeks=Object.keys(next).map(function(t){ return next[t].week; });
     var boardWeek=weeks.length? Math.min.apply(null,weeks) : 0;
+    var weekGames=[], seenG={};
+    Object.keys(next).forEach(function(t){ var gm=next[t].gm; if(next[t].week!==boardWeek) return;
+      var gk=gm.day+"|"+gm.away+"|"+gm.home; if(seenG[gk]) return; seenG[gk]=1; gm.k=gk; weekGames.push(gm); });
     Object.keys(next).forEach(function(t){ if(next[t].total>0) totals.push(next[t].total); });
     var avgTotal=totals.length? r2(mean(totals)) : 22.5;
 
@@ -213,7 +217,7 @@ var BUILD = (function(){
       rb:pool.RB.map(function(o){return line(o,"RB");}).join("\n"),
       te:pool.TE.map(function(o){return line(o,"TE");}).join("\n"),
       def:defLines.join("\n"),
-      avg:avg, base:base, avgTotal:avgTotal, info:info,
+      avg:avg, base:base, avgTotal:avgTotal, info:info, games:weekGames,
       meta:{ season:season, hasPrev:!!F.prev, rosterWeek:rosWeek, statsThrough:lastStatWeek, lastGame:lastPlayed, week:boardWeek, hasEp:hasEp,
              counts:{wr:pool.WR.length,rb:pool.RB.length,te:pool.TE.length} }
     };

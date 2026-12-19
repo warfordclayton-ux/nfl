@@ -269,6 +269,7 @@ function gamesView(list,info,q){
     var first=q?g.ps:g.ps.slice(0,GAME_TOP), rest=q?[]:g.ps.slice(GAME_TOP);
     html+='<div class="gcard'+(!q&&isShut(gk)?' shut':'')+'"><div class="ghead" data-g="'+esc(gk)+'" role="button" aria-label="Shrink or expand this game"><div class="mid"><div class="nm">'+esc(g.away)+' @ '+esc(g.home)+'</div>'
       +'<div class="sub">'+(g.day?fmtDay(g.day):'')+(tt?' · '+tt:'')+' · '+g.ps.length+' players</div>'
+      +wxLine(WX[gk])
       +'<div class="sub tp">Top pick: <b>'+esc(top.name)+'</b> '+top.pos.toUpperCase()+'</div></div>'
       +'<div class="best" style="color:'+probColor(top._c.prob)+'">'+Math.round(top._c.prob*100)+'%</div><span class="chev">›</span></div>'
       +'<div class="gl">'+first.map(function(p,i){ return row(p,i,info); }).join("")+'</div>';
@@ -416,6 +417,64 @@ function loadScheme(season){
   });
 }
 
+// ---------- game-time weather (Open-Meteo via /api/wx) ----------
+var WX={};   // "day|away|home" -> {indoor, label, ...}
+var STAD={ ATL97:[33.7554,-84.4008],BAL00:[39.278,-76.6227],BOS00:[42.0909,-71.2643],BUF00:[42.7738,-78.787],CAR00:[35.2258,-80.8528],
+  CHI98:[41.8623,-87.6167],CIN00:[39.0954,-84.516],CLE00:[41.5061,-81.6995],DAL00:[32.7473,-97.0945],DEN00:[39.7439,-105.0201],
+  DET00:[42.34,-83.0456],GNB00:[44.5013,-88.0622],HOU00:[29.6847,-95.4107],IND00:[39.7601,-86.1639],JAX00:[30.3239,-81.6373],
+  KAN00:[39.0489,-94.4839],LAX01:[33.9535,-118.3392],MIA00:[25.958,-80.2389],MIN01:[44.9737,-93.2577],NAS00:[36.1665,-86.7713],
+  NOR00:[29.9511,-90.0812],NYC01:[40.8128,-74.0742],PHI00:[39.9008,-75.1675],PHO00:[33.5276,-112.2626],PIT00:[40.4468,-80.0158],
+  SEA00:[47.5952,-122.3316],SFO01:[37.403,-121.97],TAM00:[27.9759,-82.5033],VEG00:[36.0909,-115.1833],WAS00:[38.9076,-76.8645],
+  LON00:[51.556,-0.2796],LON02:[51.6043,-0.0664],MAD01:[40.4531,-3.6883],MEX00:[19.3029,-99.1505],MUN01:[48.2188,11.6247],
+  PAR00:[48.9245,2.3601],RIO00:[-22.9121,-43.2302],MEL00:[-37.82,144.9834] };
+var RETRACT={ATL97:1,DAL00:1,HOU00:1,IND00:1,PHO00:1};
+function wxIcon(code,snow){
+  if(snow||(code>=71&&code<=77)||code===85||code===86) return "❄️";
+  if(code>=95) return "⛈️";
+  if((code>=51&&code<=67)||(code>=80&&code<=82)) return "🌧️";
+  if(code===45||code===48) return "🌫️";
+  if(code===3) return "☁️";
+  if(code===1||code===2) return "⛅";
+  return "☀️";
+}
+function wxLine(w){
+  if(!w) return "";
+  if(w.indoor) return '<div class="sub wx">🏟️ Indoors ('+esc(w.why)+')</div>';
+  if(w.err) return '<div class="sub wx">Weather: '+esc(w.err)+'</div>';
+  var wet=w.snow?'Snow '+w.pop+'%':'Rain '+w.pop+'%';
+  return '<div class="sub wx">'+w.icon+' <b>'+w.temp+'°F</b> · wind '+w.wind+' mph'+(w.gust>=w.wind+8?' (gusts '+w.gust+')':'')+' · '+wet
+    +(w.retract?' · retractable roof, may close':'')+'</div>';
+}
+function loadWeather(games){
+  WX={};
+  if(!games||!games.length) return Promise.resolve();
+  var outside=[];
+  games.forEach(function(g){
+    if(g.roof==="dome"||g.roof==="closed"){ WX[g.k]={indoor:true,why:g.roof==="dome"?"dome":"roof closed"}; return; }
+    var c=STAD[g.sid]; if(!c){ WX[g.k]={err:"stadium location unknown"}; return; }
+    outside.push({g:g,c:c});
+  });
+  if(!outside.length){ render(); return Promise.resolve(); }
+  var days=outside.map(function(o){ return o.g.day; }).sort();
+  var url="/api/wx?lat="+outside.map(function(o){ return o.c[0]; }).join(",")+"&lon="+outside.map(function(o){ return o.c[1]; }).join(",")
+    +"&start="+days[0]+"&end="+days[days.length-1];
+  return fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }).then(function(j){
+    var arr=Array.isArray(j)?j:[j];
+    outside.forEach(function(o,i){
+      var h=arr[i]&&arr[i].hourly; if(!h){ WX[o.g.k]={err:"no forecast yet"}; return; }
+      var hh=(o.g.time||"13:00").slice(0,2), at=o.g.day+"T"+hh+":00", ix=h.time.indexOf(at);
+      if(ix<0){ WX[o.g.k]={err:"no forecast yet"}; return; }
+      var pop=0, snow=0;
+      for(var k=ix;k<Math.min(ix+3,h.time.length);k++){ pop=Math.max(pop,h.precipitation_probability[k]||0); snow+=h.snowfall[k]||0; }
+      WX[o.g.k]={ temp:Math.round(h.temperature_2m[ix]), wind:Math.round(h.wind_speed_10m[ix]), gust:Math.round(h.wind_gusts_10m[ix]||0),
+        pop:Math.round(pop), snow:snow>0, icon:wxIcon(h.weather_code[ix],snow>0), retract:!!RETRACT[o.g.sid] };
+    });
+    render();
+  }).catch(function(e){
+    outside.forEach(function(o){ WX[o.g.k]={err:"forecast unavailable"}; }); render();
+  });
+}
+
 function fetchLive(){
   setPill("Loading…"); statusParts={main:"Loading live NFL data…",scheme:""}; showStatus();
   var today=todayET(), season=seasonFor(today), usedSeason=season, F_CUR;
@@ -439,6 +498,7 @@ function fetchLive(){
         +' · pulled '+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
       showStatus();
       loadData();
+      loadWeather(d.games);
       // second pass: the two seasons before (game logs and history vs this opponent), then scheme data
       Promise.all([(+m.season)-1,(+m.season)-2].map(function(y){ return getFile("stats",y).catch(function(){ return null; }); }))
         .then(function(t){

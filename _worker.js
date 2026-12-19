@@ -55,9 +55,38 @@ async function serveData(request, ctx) {
   return res;
 }
 
+// /api/wx?lat=..,..&lon=..,..&start=YYYY-MM-DD&end=YYYY-MM-DD -> Open-Meteo hourly forecast (free, no key),
+// times in US Eastern, cached at the edge for an hour.
+async function serveWx(request, ctx) {
+  const u = new URL(request.url);
+  const lat = u.searchParams.get("lat") || "", lon = u.searchParams.get("lon") || "";
+  const start = u.searchParams.get("start") || "", end = u.searchParams.get("end") || "";
+  const coord = /^-?\d{1,3}(\.\d{1,4})?(,-?\d{1,3}(\.\d{1,4})?){0,39}$/, day = /^20\d\d-\d\d-\d\d$/;
+  if (!coord.test(lat) || !coord.test(lon) || lat.split(",").length !== lon.split(",").length || !day.test(start) || !day.test(end))
+    return json({ ok: false, error: "bad weather request" }, 400);
+  const api = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
+    + "&hourly=temperature_2m,precipitation_probability,wind_speed_10m,wind_gusts_10m,weather_code,snowfall"
+    + "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York"
+    + "&start_date=" + start + "&end_date=" + end;
+  const cache = caches.default;
+  const key = new Request(u.origin + "/__wx-cache/" + encodeURIComponent(lat + "|" + lon + "|" + start + "|" + end));
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const up = await fetch(api);
+  if (!up.ok) return json({ ok: false, error: "weather upstream " + up.status }, 502);
+  const res = new Response(await up.text(), { headers: { "content-type": "application/json",
+    "cache-control": "public, max-age=3600", "access-control-allow-origin": "*", "x-data-fetched": new Date().toISOString() } });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    if (path === "/api/wx") {
+      try { return await serveWx(request, ctx); }
+      catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }
+    }
     if (path === "/api/data") {
       try { return await serveData(request, ctx); }
       catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }
