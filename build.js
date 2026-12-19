@@ -44,8 +44,10 @@ var BUILD = (function(){
 
     // ---- schedule: next unplayed game per team + Vegas implied totals ----
     var G=parseCSV(F.sched), gh=hdr(G), next={}, lastPlayed="", totals=[];
+    var teamDay={};
     for(var i=1;i<G.length;i++){
       var g=G[i]; if(g[gh.season]!==season) continue;
+      [tm(g[gh.home_team]),tm(g[gh.away_team])].forEach(function(t){ (teamDay[t]=teamDay[t]||{})[+g[gh.week]]=g[gh.gameday]||""; });
       var played = g[gh.home_score]!=="" && g[gh.home_score]!=null;
       var day=g[gh.gameday]||"";
       if(played){ if(day>lastPlayed) lastPlayed=day; continue; }
@@ -70,14 +72,64 @@ var BUILD = (function(){
     var avgTotal=totals.length? r2(mean(totals)) : 22.5;
 
     // ---- injury report: gsis|week -> status ----
-    var inj={};
+    var inj={}, injLog={};
     if(F.inj){
       var I=parseCSV(F.inj), ih=hdr(I);
       for(var i=1;i<I.length;i++){
         var x=I[i]; if(x[ih.season]!==season) continue;
         inj[x[ih.gsis_id]+"|"+x[ih.week]]=x[ih.report_status]||"";
+        var part=x[ih.report_primary_injury]||x[ih.practice_primary_injury]||"";
+        if(part||x[ih.report_status]) (injLog[x[ih.gsis_id]]=injLog[x[ih.gsis_id]]||[]).push({ wk:+x[ih.week], part:clean(part), st:x[ih.report_status]||"" });
       }
     }
+
+    // ---- weekly roster status (optional): injured reserve / PUP / NFI stints ----
+    var resWeeks={}, hasRw=false;
+    var RES_LABEL={R01:"injured reserve",R48:"injured reserve",R04:"PUP list",R05:"non-football injury list"};
+    if(F.rw){
+      var W=parseCSV(F.rw), wh=hdr(W);
+      for(var i=1;i<W.length;i++){
+        var x=W[i]; if(x[wh.season]!==season) continue;
+        var ps=(x[wh.position]||"").toUpperCase(); if(ps!=="WR"&&ps!=="RB"&&ps!=="TE") continue;
+        hasRw=true;
+        (resWeeks[x[wh.gsis_id]]=resWeeks[x[wh.gsis_id]]||{})[+x[wh.week]]={ st:x[wh.status], code:x[wh.status_description_abbr]||"", team:tm(x[wh.team]) };
+      }
+    }
+    var injuryHistory=function(id, logs, team){
+      var played={}; (logs||[]).forEach(function(l){ played[l.wk]=1; });
+      var tw=teamDay[team]||{}, lastWk=lastStatWeekAll;
+      var miss=function(a,b){ var n=0; for(var k=a;k<=b&&k<=lastWk;k++){ if(tw[k]&&tw[k]<=lastPlayed&&!played[k]) n++; } return n; };
+      var out=[];
+      // injury report episodes: consecutive report weeks with the same body part
+      var L=(injLog[id]||[]).slice().sort(function(a,b){ return a.wk-b.wk; }), ep=null;
+      var rank={Out:3,Doubtful:2,Questionable:1};
+      L.forEach(function(r){
+        var part=r.part||"not listed";
+        if(ep && r.wk<=ep.to+1 && ep.part===part){ ep.to=r.wk; if((rank[r.st]||0)>(rank[ep.worst]||0)) ep.worst=r.st; }
+        else { ep={ part:part, from:r.wk, to:r.wk, worst:r.st }; out.push(ep); }
+      });
+      // reserve stints from the weekly roster
+      var R=resWeeks[id]||{}, wks=Object.keys(R).map(Number).sort(function(a,b){return a-b;}), stint=null, stints=[];
+      wks.forEach(function(k){
+        var s=R[k], lab=s.st==="RES"?RES_LABEL[s.code]:null;
+        if(lab){ if(stint && k<=stint.to+1 && stint.label===lab) stint.to=k; else { stint={label:lab,from:k,to:k,back:null}; stints.push(stint); } }
+        else if(stint && stint.back==null && k>stint.to){ stint.back=k; stint.active=(s.st==="ACT"||s.st==="INA"); }
+      });
+      stints.forEach(function(s){
+        // attach to the injury episode that ran into it, if any
+        var host=null; out.forEach(function(e){ if(!host && !e.res && e.from<=s.from+1 && e.to>=s.from-3) host=e; });
+        if(!host){ host={ part:"", from:s.from, to:s.from, worst:"" }; out.push(host); }
+        host.res=s; host.to=Math.max(host.to, s.back?s.back-1:s.to);
+      });
+      out.forEach(function(e){
+        e.missed=(e.res&&e.res.back&&!e.res.active)? 0 : miss(e.from, e.res&&!e.res.back? lastWk : e.to);
+        var back=null; for(var k=e.to+1;k<=lastWk;k++){ if(played[k]){ back=k; break; } }
+        e.back=back; e.fromDay=tw[e.from]||""; e.backDay=back?tw[back]||"":"";
+        if(e.res){ e.res.fromDay=tw[e.res.from]||""; e.res.backDay=e.res.back?tw[e.res.back]||"":""; }
+      });
+      out.sort(function(a,b){ return b.from-a.from; });   // newest first
+      return out;
+    };
 
     // ---- weekly stats: player logs + defense TDs/yards allowed ----
     var S=parseCSV(F.stats), sh=hdr(S), logs={}, def={}, teamWeeks={}, lastStatWeek=0;
@@ -100,6 +152,7 @@ var BUILD = (function(){
       }
     }
 
+    var lastStatWeekAll=lastStatWeek;
     // ---- every game log we have (this season + up to two before) for game tables + history vs opponent ----
     var games={}, seasonsSeen={};
     var addGames=function(text){
@@ -170,6 +223,7 @@ var BUILD = (function(){
       // players who missed the team's last 3 games stay on the board, flagged with the week they last played
       var rw=recentTeamWeeks[p.team]||[], playedRecent=L.some(function(x){ return rw.indexOf(x.wk)>=0; });
       var lastWk=L[L.length-1].wk;
+      var hist2=injuryHistory(id, L, p.team);
       var g=L.length, rec=L.slice(-recentGames);
       var sum=function(arr,k){ return arr.reduce(function(s,x){return s+x[k];},0); };
       var tpg=0.5*sum(L,"tgt")/g + 0.5*sum(rec,"tgt")/rec.length;
@@ -183,7 +237,7 @@ var BUILD = (function(){
       var act = /^(out|doubtful)$/i.test(injury)? (injury.toLowerCase()==="out"?"OUT":"D") : (/^questionable$/i.test(injury)||p.status==="INA"?"Q":"1");
       var o={ id:id, name:p.name, team:p.team, opp:nx.opp, ha:nx.ha, day:nx.day, total:nx.total||avgTotal, tpg:tpg, cpg:cpg,
               td:tdRate, x:xpg, g:g, tds:sum(L,"td"), act:act, pos:p.pos, vs:(hist[id]&&hist[id][nx.opp])||null,
-              lastWk:lastWk, missed:!playedRecent, ina:p.status==="INA",
+              lastWk:lastWk, missed:!playedRecent, ina:p.status==="INA", injHist:hist2,
               recpg:blend("rec"), rypg:blend("ry"), rupg:blend("ru"),
               dRec:adj(dd?dd.recYds:0,lgRecPg), dRush:adj(dd?dd.rushYds:0,lgRushPg) };
       // every active WR, RB and TE with a game this season is kept; low-usage players just rank low
@@ -215,7 +269,7 @@ var BUILD = (function(){
     var info={};
     ["WR","RB","TE"].forEach(function(P){ pool[P].forEach(function(o){ var G=games[o.id]||[];
       info[o.name+"|"+o.team]={id:o.id,g:o.g,tds:o.tds,day:o.day,ha:o.ha,vs:o.vs,cpg:o.cpg,tpg:o.tpg,yrs:histYears,
-        lastWk:o.lastWk,missed:o.missed,ina:o.ina,recpg:o.recpg,rypg:o.rypg,rupg:o.rupg,dRec:o.dRec,dRush:o.dRush,
+        lastWk:o.lastWk,missed:o.missed,ina:o.ina,injHist:o.injHist,hasRw:hasRw,recpg:o.recpg,rypg:o.rypg,rupg:o.rupg,dRec:o.dRec,dRush:o.dRush,
         last5:G.slice(0,5), vs3:G.filter(function(x){ return x.opp===o.opp; }).slice(0,3)}; }); });
 
     return {

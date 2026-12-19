@@ -144,6 +144,9 @@
   .cell .v small{font-weight:500;color:var(--mut);font-size:11px}
   .note{font-size:12.5px;color:var(--mut);line-height:1.5;margin:6px 0 0}
   .note b{color:var(--txt)}
+  ul.inj{margin:4px 0 0;padding-left:18px;font-size:12.5px;line-height:1.5;color:var(--mut)}
+  ul.inj li{margin:3px 0}
+  ul.inj b{color:var(--txt)}
   .gt{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:9px}
   .gt table{width:100%;border-collapse:collapse;font:12px/1.3 var(--mono)}
   .gt th{font:600 10.5px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--mut);text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -244,6 +247,7 @@
       <p><b>Matchup:</b> TDs the opponent allows to the position per game this season (regressed toward average), its pass/run lean from yards allowed, and its red-zone TD rate allowed.</p>
       <p><b>Defensive scheme fit:</b> built from FTN's play charting for this season, joined to play-by-play. It measures how often each defense blitzes on dropbacks and how often it plays light boxes (6 or fewer in the box) against the run. It then uses the player's own splits: for pass catchers, his share of targets when the defense blitzes vs when it doesn't; for running backs, his yards per carry against light vs loaded boxes. A player who does better against what this defense does most gets a boost. Coverage type (man vs zone, Cover 1/2/3) isn't publicly charted for 2026, so it isn't part of this.</p>
       <p><b>Stat projections:</b> receptions and receiving yards (plus rushing yards for running backs) start from his per-game averages, half this season and half his last 4 games. They're scaled by how many receiving or rushing yards the opponent allows compared with the league (regressed toward average, capped between ×0.75 and ×1.3), his team's Vegas total, his scheme fit at half strength, and the kickoff weather: wind over 10 mph, a likely rain or snow, or 25°F and below cut passing and nudge rushing up a little. Domes get no weather effect, and retractable roofs count it at half. They're a guide, not a betting line.</p>
+      <p><b>Injury history:</b> each player's dropdown lists this season's injuries from the weekly NFL injury reports: what it was, the first week he showed up, how high he was listed (Questionable, Doubtful, Out), games missed and when he played again. Stints on injured reserve, the PUP list or the non-football injury list come from roster status by week, with the week he was placed there and the week he was activated.</p>
       <p><b>Game logs:</b> each dropdown shows his last 3 games against this week's opponent and his last 5 games, from this season and the two before. Too few games against one team to weight in the math.</p>
       <p><b>Data:</b> nflverse rosters (active players only), weekly game logs, injury report and schedule with Vegas lines; ffverse expected TDs; FTN charting via nflverse. Everything re-pulls every few hours. You can paste your own CSV in the data panels and tap Recompute.</p>
     </div>
@@ -252,8 +256,8 @@
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261219i"></script>
-<script src="/scheme.js?v=20261219i"></script>
-<script src="/app.js?v=20261219i"></script>
+<script src="/build.js?v=20261219j"></script>
+<script src="/scheme.js?v=20261219j"></script>
+<script src="/app.js?v=20261219j"></script>
 </body>
 </html>

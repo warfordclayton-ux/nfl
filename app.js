@@ -168,6 +168,8 @@ function dropdown(p,c,x){
     } else h+='<p class="note">Not enough charted snaps for his own splits, so scheme stays neutral.</p>';
   } else h+='<p class="note">'+(SCH?"No charting for this defense yet.":"Scheme data still loading…")+'</p>';
   h+='</div>';
+  // injury history this season
+  h+='<div class="blk"><h4>Injury history ('+(LIVE&&LIVE.meta?LIVE.meta.season:"")+')</h4>'+injuryBlock(x)+'</div>';
   // values / math
   h+='<div class="blk"><h4>Values</h4><div class="math">'
     +'λ expected TDs <b>'+c.lam.toFixed(3)+'</b> → <b>'+(c.prob*100).toFixed(1)+'%</b><br>'
@@ -180,6 +182,29 @@ function dropdown(p,c,x){
   return h;
 }
 
+function wkDay(w,d){ return "Wk "+w+(d?" ("+fmtDay(d).replace(/^\w+, /,"")+")":""); }
+function injuryBlock(x){
+  var H=x.injHist;
+  if(!H) return '<p class="note">Injury history still loading…</p>';
+  var lines=H.map(function(e){
+    var t;
+    if(e.part){
+      t='<b>'+esc(e.part.charAt(0).toUpperCase()+e.part.slice(1))+'</b>: first on the injury report '+wkDay(e.from,e.fromDay);
+      if(e.worst) t+=', listed as high as '+esc(e.worst);
+      t+='.';
+      if(e.res) t+=' Placed on '+esc(e.res.label)+' '+wkDay(e.res.from,e.res.fromDay)+'.';
+    } else {
+      t='<b>'+esc(e.res.label.charAt(0).toUpperCase()+e.res.label.slice(1))+'</b> from '+wkDay(e.res.from,e.res.fromDay)+' (injury not listed).';
+    }
+    if(e.res) t+=' '+(e.res.back? (e.res.active?'Activated back to the roster ':'Came off the list ')+wkDay(e.res.back,e.res.backDay)+'.' : 'Still on it.');
+    if(!e.res || e.res.active) t+=' '+(e.missed?'Missed '+e.missed+(e.missed===1?' game':' games'):'Missed no games')+'.';
+    if(e.missed && (!e.res || e.res.back)) t+= e.back? ' Back in a game '+wkDay(e.back,e.backDay)+'.' : ' Hasn\'t played since.';
+    return '<li>'+t+'</li>';
+  });
+  var note=x.hasRw?'':' Injured reserve dates weren\'t available this time, so only the weekly injury report is shown.';
+  if(!lines.length) return '<p class="note">Not on this season\'s injury report or injured reserve.'+note+'</p>';
+  return '<ul class="inj">'+lines.join("")+'</ul><p class="note">From the weekly NFL injury reports and roster status by week. Dates are his team\'s game that week.'+note+'</p>';
+}
 function gameLabel(gm){
   var cur=LIVE&&LIVE.meta?+LIVE.meta.season:0;
   return (gm.s!==cur?"'"+String(gm.s).slice(2)+" ":"")+(gm.post?"Playoff ":"Wk ")+gm.wk;
@@ -548,9 +573,10 @@ function fetchLive(){
       setTitle(m.week,(d.games&&d.games[0]&&d.games[0].type)||"REG");
       loadWeather(d.games);
       // second pass: the two seasons before (game logs and history vs this opponent), then scheme data
-      Promise.all([(+m.season)-1,(+m.season)-2].map(function(y){ return getFile("stats",y).catch(function(){ return null; }); }))
+      var rwP=fetch(dataUrl("rw",m.season)).then(function(r){ if(!r.ok) throw new Error("rw "+r.status); return r.text(); }).catch(function(){ return null; });
+      Promise.all([(+m.season)-1,(+m.season)-2].map(function(y){ return getFile("stats",y).catch(function(){ return null; }); }).concat([rwP]))
         .then(function(t){
-          LIVE_F.prev=t[0]; LIVE_F.prev2=t[1];
+          LIVE_F.prev=t[0]; LIVE_F.prev2=t[1]; LIVE_F.rw=t[2];
           var d2=BUILD.build(LIVE_F,today); if(d2.ok){ LIVE.info=d2.info; render(); }
         }).catch(function(){}).then(function(){ return loadScheme(m.season); });
     })
