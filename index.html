@@ -113,6 +113,16 @@
   .ghead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;background:var(--surface2);border-bottom:1px solid var(--line)}
   .ghead .nm{font-size:15px}
   .ghead .best{font:800 15px/1 var(--mono);flex:none}
+  .ghead{cursor:pointer;user-select:none}
+  .ghead .chev{transform:rotate(90deg)}
+  .gcard.shut .ghead{border-bottom:0}
+  .gcard.shut .ghead .chev{transform:none}
+  .gcard.shut>.gl,.gcard.shut>details.more{display:none}
+  .ghead .tp{display:none}
+  .gcard.shut .ghead .tp{display:block}
+  .ghead .tp b{color:var(--txt);font-weight:600}
+  .sec .allbtn{font:700 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:0;text-transform:none;
+    color:var(--accent);background:var(--accentSoft);border:0;border-radius:999px;padding:6px 10px;cursor:pointer}
   details.more{border-top:1px solid var(--line)}
   details.more>summary{list-style:none;cursor:pointer;padding:11px 14px;font-size:13px;font-weight:700;color:var(--accent);text-align:center}
   details.more>summary::-webkit-details-marker{display:none}
@@ -235,8 +245,8 @@
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261219c"></script>
-<script src="/scheme.js?v=20261219c"></script>
-<script src="/app.js?v=20261219c"></script>
+<script src="/build.js?v=20261219d"></script>
+<script src="/scheme.js?v=20261219d"></script>
+<script src="/app.js?v=20261219d"></script>
 </body>
 </html>

@@ -245,6 +245,10 @@ function render(){
 }
 // every game on one screen: games ordered by their best TD projection, players best first
 var openGames={}, GAME_TOP=6;
+// shrunk games: remembered on this device. def = collapse-all state, keys = games tapped since
+var SHUT=(function(){ try{ var s=JSON.parse(localStorage.getItem("tdShut")||"null"); if(s&&typeof s==="object") return {def:!!s.def,keys:s.keys||{}}; }catch(e){} return {def:false,keys:{}}; })();
+function saveShut(){ try{ localStorage.setItem("tdShut",JSON.stringify(SHUT)); }catch(e){} }
+function isShut(k){ return Object.prototype.hasOwnProperty.call(SHUT.keys,k)? !!SHUT.keys[k] : SHUT.def; }
 function gamesView(list,info,q){
   if(!list.length) return '<div class="list"><div class="empty">No players match “'+esc(query)+'”.</div></div>';
   var G={};
@@ -256,14 +260,17 @@ function gamesView(list,info,q){
   });
   var games=Object.keys(G).map(function(k){ var g=G[k]; g.ps.sort(function(a,b){ return b._c.prob-a._c.prob; }); return g; });
   games.sort(function(a,b){ return b.ps[0]._c.prob-a.ps[0]._c.prob; });
-  var html='<div class="sec"><span>'+games.length+(games.length===1?' game':' games')+' · best projection first</span><small>tap a player for data and values</small></div>';
+  var allShut=games.every(function(g){ return isShut(g.k); });
+  var html='<div class="sec"><span>'+games.length+(games.length===1?' game':' games')+' · best first</span>'
+    +(q?'<small>tap a player for data and values</small>':'<button class="allbtn" id="allBtn" type="button" data-all="'+(allShut?'open':'shut')+'">'+(allShut?'Expand all':'Collapse all')+'</button>')+'</div>';
   games.forEach(function(g){
     var top=g.ps[0], gk=g.k;
     var tt=[g.away,g.home].map(function(t){ return g.tot[t]?t+' '+g.tot[t]:''; }).filter(Boolean).join(' · ');
     var first=q?g.ps:g.ps.slice(0,GAME_TOP), rest=q?[]:g.ps.slice(GAME_TOP);
-    html+='<div class="gcard"><div class="ghead"><div class="mid"><div class="nm">'+esc(g.away)+' @ '+esc(g.home)+'</div>'
-      +'<div class="sub">'+(g.day?fmtDay(g.day):'')+(tt?' · '+tt:'')+' · '+g.ps.length+' players</div></div>'
-      +'<div class="best" style="color:'+probColor(top._c.prob)+'">'+Math.round(top._c.prob*100)+'%</div></div>'
+    html+='<div class="gcard'+(!q&&isShut(gk)?' shut':'')+'"><div class="ghead" data-g="'+esc(gk)+'" role="button" aria-label="Shrink or expand this game"><div class="mid"><div class="nm">'+esc(g.away)+' @ '+esc(g.home)+'</div>'
+      +'<div class="sub">'+(g.day?fmtDay(g.day):'')+(tt?' · '+tt:'')+' · '+g.ps.length+' players</div>'
+      +'<div class="sub tp">Top pick: <b>'+esc(top.name)+'</b> '+top.pos.toUpperCase()+'</div></div>'
+      +'<div class="best" style="color:'+probColor(top._c.prob)+'">'+Math.round(top._c.prob*100)+'%</div><span class="chev">›</span></div>'
       +'<div class="gl">'+first.map(function(p,i){ return row(p,i,info); }).join("")+'</div>';
     if(rest.length) html+='<details class="more" data-g="'+esc(gk)+'"'+(openGames[gk]?' open':'')+'><summary>Show '+rest.length+' more</summary>'
       +'<div class="gl">'+rest.map(function(p,i){ return row(p,i+GAME_TOP,info); }).join("")+'</div></details>';
@@ -277,6 +284,18 @@ function fillDD(det){
   var p=CUR.filter(function(x){ return x.pos+"|"+x.name+"|"+x.team===k; })[0]; if(!p) return;
   dd.innerHTML=dropdown(p,p._c,info[p.name+"|"+p.team]||{}); delete dd.dataset.lazy;
 }
+document.getElementById("list").addEventListener("click",function(e){
+  var all=e.target.closest&&e.target.closest("#allBtn");
+  if(all){ SHUT={def:all.dataset.all==="shut",keys:{}}; saveShut(); render(); return; }
+  var hd=e.target.closest&&e.target.closest(".ghead"); if(!hd) return;
+  var k=hd.dataset.g, card=hd.parentNode;
+  if(query.trim()) return;                       // while searching every match stays open
+  SHUT.keys[k]=!isShut(k); saveShut();
+  card.classList.toggle("shut",isShut(k));
+  var btn=document.getElementById("allBtn");
+  if(btn){ var cards=[].slice.call(document.querySelectorAll("#list .gcard")), allShut=cards.every(function(c){ return c.classList.contains("shut"); });
+    btn.dataset.all=allShut?"open":"shut"; btn.textContent=allShut?"Expand all":"Collapse all"; }
+});
 document.getElementById("list").addEventListener("toggle",function(e){
   var det=e.target; if(!det.classList) return;
   if(det.classList.contains("more")){ if(det.open) openGames[det.dataset.g]=1; else delete openGames[det.dataset.g]; return; }
