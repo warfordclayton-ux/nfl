@@ -398,10 +398,6 @@ applyTheme(curTheme());
 document.getElementById("themeBtn").addEventListener("click",function(){
   var t=curTheme()==="light"?"dark":"light"; applyTheme(t); try{ localStorage.setItem("tdTheme",t); }catch(e){}
 });
-if(window.matchMedia){
-  var mq=matchMedia("(prefers-color-scheme: light)"), onMq=function(e){ if(!savedTheme()) applyTheme(e.matches?"light":"dark"); };
-  if(mq.addEventListener) mq.addEventListener("change",onMq); else if(mq.addListener) mq.addListener(onMq);
-}
 function syncTabs(){ [].forEach.call(document.querySelectorAll("#tabs button"),function(b){ var on=b.getAttribute("data-s")===sortMode; b.classList.toggle("on",on); b.setAttribute("aria-pressed",on?"true":"false"); });
   var sl=document.getElementById("sortLbl"); if(sl) sl.textContent={game:"sorted by game",prob:"sorted by TD odds",matchup:"sorted by matchup",scheme:"sorted by scheme fit"}[sortMode]||""; }
 document.getElementById("sort").addEventListener("change",function(){ sortMode=this.value; syncTabs(); render(); });
