@@ -189,10 +189,12 @@ function injuryBlock(x){
   var lines=H.map(function(e){
     var t;
     if(e.part){
-      t='<b>'+esc(e.part.charAt(0).toUpperCase()+e.part.slice(1))+'</b>: first on the injury report '+wkDay(e.from,e.fromDay);
+      t='<b>'+esc(e.part.charAt(0).toUpperCase()+e.part.slice(1))+'</b>: ';
+      if(e.res && e.res.from<e.from) t+='on the '+esc(e.res.label)+' from '+wkDay(e.res.from,e.res.fromDay)+'; first on the injury report '+wkDay(e.from,e.fromDay);
+      else t+='first on the injury report '+wkDay(e.from,e.fromDay);
       if(e.worst) t+=', listed as high as '+esc(e.worst);
       t+='.';
-      if(e.res) t+=' Placed on '+esc(e.res.label)+' '+wkDay(e.res.from,e.res.fromDay)+'.';
+      if(e.res && e.res.from>=e.from) t+=' Placed on '+esc(e.res.label)+' '+wkDay(e.res.from,e.res.fromDay)+'.';
     } else {
       t='<b>'+esc(e.res.label.charAt(0).toUpperCase()+e.res.label.slice(1))+'</b> from '+wkDay(e.res.from,e.res.fromDay)+' (injury not listed).';
     }

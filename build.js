@@ -116,18 +116,22 @@ var BUILD = (function(){
         else if(stint && stint.back==null && k>stint.to){ stint.back=k; stint.active=(s.st==="ACT"||s.st==="INA"); }
       });
       stints.forEach(function(s){
+        if(s.back==null){ var nx2=wks.filter(function(k){ return k>s.to; })[0]; if(nx2!=null){ s.back=nx2; s.active=(R[nx2].st==="ACT"||R[nx2].st==="INA"); } }
+      });
+      stints.forEach(function(s){
         // attach to the injury episode that ran into it, if any
-        var host=null; out.forEach(function(e){ if(!host && !e.res && e.from<=s.from+1 && e.to>=s.from-3) host=e; });
+        var host=null; out.forEach(function(e){ if(!host && !e.res && e.part && e.from<=s.to+1 && e.to>=s.from-3) host=e; });
         if(!host){ host={ part:"", from:s.from, to:s.from, worst:"" }; out.push(host); }
         host.res=s; host.to=Math.max(host.to, s.back?s.back-1:s.to);
       });
       out.forEach(function(e){
-        e.missed=(e.res&&e.res.back&&!e.res.active)? 0 : miss(e.from, e.res&&!e.res.back? lastWk : e.to);
+        var start=e.res? Math.min(e.from,e.res.from) : e.from;
+        e.missed=(e.res&&e.res.back&&!e.res.active)? 0 : miss(start, e.res&&!e.res.back? lastWk : e.to);
         var back=null; for(var k=e.to+1;k<=lastWk;k++){ if(played[k]){ back=k; break; } }
         e.back=back; e.fromDay=tw[e.from]||""; e.backDay=back?tw[back]||"":"";
         if(e.res){ e.res.fromDay=tw[e.res.from]||""; e.res.backDay=e.res.back?tw[e.res.back]||"":""; }
       });
-      out.sort(function(a,b){ return b.from-a.from; });   // newest first
+      out.sort(function(a,b){ return Math.min(b.from,b.res?b.res.from:99)-Math.min(a.from,a.res?a.res.from:99); });   // newest first
       return out;
     };
 
