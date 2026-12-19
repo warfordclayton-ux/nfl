@@ -31,7 +31,7 @@ var SCHEMA={
   rb:"Columns: name, team, opp, carries/g, xTD/g (red-zone role), targets/g, TD/g, teamTotal, status (1 / Q / D / OUT)"
 };
 
-var pos="wr", sortMode="prob", onlyActive=true, query="";
+var POS=["wr","rb","te"], dataPos="wr", CSV={wr:"",rb:"",te:""}, sortMode="game", onlyActive=true, query="";
 var defMap={}, LIVE=null, SCH=null, LIVE_F=null, statusParts={main:"",scheme:""};
 var openSet={};   // keep dropdowns open across re-renders
 
@@ -119,7 +119,7 @@ function fmtDay(d){ if(!d) return ""; var t=new Date(d+"T12:00:00"); return isNa
 function cell(k,v,sub){ return '<div class="cell"><div class="k">'+k+'</div><div class="v">'+v+(sub?' <small>'+sub+'</small>':'')+'</div></div>'; }
 
 function dropdown(p,c,x){
-  var h="";
+  var h="", pos=p.pos;
   // this week
   h+='<div class="blk"><h4>This week</h4><div class="grid">'
     +cell("Opponent",(x.ha||"vs")+" "+esc(p.opp),x.day?fmtDay(x.day):"")
@@ -135,8 +135,8 @@ function dropdown(p,c,x){
   g+=cell("vs "+esc(p.opp)+(x.yrs>1?" ("+x.yrs+" yrs)":""),x.vs?x.vs.td+" TD":"—",x.vs?"in "+x.vs.g+" G":"no games");
   h+='<div class="blk"><h4>Season data</h4><div class="grid">'+g+'</div></div>';
   // game logs: last 3 against this opponent, then last 5 games
-  h+='<div class="blk"><h4>Last 3 vs '+esc(p.opp)+'</h4>'+gameTable(x.vs3,false,"No games against "+esc(p.opp)+" in the last "+(x.yrs||1)+" seasons.")+'</div>';
-  h+='<div class="blk"><h4>Last 5 games</h4>'+gameTable(x.last5,true,"No game logs yet.")+'</div>';
+  h+='<div class="blk"><h4>Last 3 vs '+esc(p.opp)+'</h4>'+gameTable(x.vs3,false,"No games against "+esc(p.opp)+" in the last "+(x.yrs||1)+" seasons.",pos==='rb')+'</div>';
+  h+='<div class="blk"><h4>Last 5 games</h4>'+gameTable(x.last5,true,"No game logs yet.",pos==='rb')+'</div>';
   // scheme
   var d=defMap[p.opp]||{};
   h+='<div class="blk"><h4>'+esc(p.opp)+' defensive scheme</h4>';
@@ -174,9 +174,9 @@ function gameLabel(gm){
   var cur=LIVE&&LIVE.meta?+LIVE.meta.season:0;
   return (gm.s!==cur?"'"+String(gm.s).slice(2)+" ":"")+(gm.post?"Playoff ":"Wk ")+gm.wk;
 }
-function gameTable(list,showOpp,empty){
+function gameTable(list,showOpp,empty,rb){
   if(!list||!list.length) return '<p class="note">'+empty+'</p>';
-  var rb=pos==="rb", head='<tr><th>Game</th>'+(showOpp?'<th>Opp</th>':'')
+  var head='<tr><th>Game</th>'+(showOpp?'<th>Opp</th>':'')
     +(rb?'<th>Car</th><th>Rush</th><th>Rec</th><th>Rec yds</th>':'<th>Tgt</th><th>Rec</th><th>Yds</th>')+'<th>TD</th></tr>';
   var body=list.map(function(gm){
     var td=gm.rtd+gm.utd;
@@ -188,13 +188,14 @@ function gameTable(list,showOpp,empty){
 }
 
 function row(p,i,info){
-  var c=p._c, x=info[p.name+"|"+p.team]||{}, mg=matchup(c.defMult), key=pos+"|"+p.name+"|"+p.team;
-  var inj = p.tag==="OUT"?'<span class="tg t-rose">OUT</span>':p.tag==="D"?'<span class="tg t-rose">DOUBTFUL</span>':p.tag==="Q"?'<span class="tg t-gold">Q</span>':"";
+  var c=p._c, x=info[p.name+"|"+p.team]||{}, mg=matchup(c.defMult), key=p.pos+"|"+p.name+"|"+p.team;
+  var inj = p.tag==="OUT"?'<span class="tg t-rose">OUT</span>':p.tag==="D"?'<span class="tg t-rose">DOUBTFUL</span>':p.tag==="Q"?'<span class="tg t-gold">'+(x.ina?'INACTIVE LAST GAME':'Q')+'</span>':"";
+  if(x.missed && x.lastWk) inj+='<span class="tg t-gold">LAST PLAYED WK '+x.lastWk+'</span>';
   return '<details class="pc'+(i<15?' top15':'')+'" data-k="'+esc(key)+'"'+(openSet[key]?' open':'')+'>'
     +'<summary><span class="rank">'+(i+1)+'</span>'
     +'<div class="mid"><div class="nm">'+esc(p.name)+'</div>'
     +'<div class="sub">'+esc(p.team)+' '+(x.ha||"vs")+' '+esc(p.opp)+(x.day?' · '+fmtDay(x.day):'')+'</div>'
-    +'<div class="tags"><span class="tg '+mg.c+'">'+mg.l+'</span>'+schemeTag(c.sf,CFG.w.sch)+inj+'</div></div>'
+    +'<div class="tags"><span class="ps">'+p.pos.toUpperCase()+'</span><span class="tg '+mg.c+'">'+mg.l+'</span>'+schemeTag(c.sf,CFG.w.sch)+inj+'</div></div>'
     +'<div class="pr"><div class="pv" style="color:'+probColor(c.prob)+'">'+Math.round(c.prob*100)+'%</div><div class="po">'+american(c.prob)+'</div></div>'
     +'<span class="chev">›</span></summary>'
     +'<div class="dd" data-lazy="1"></div></details>';
@@ -204,9 +205,12 @@ var CUR=[];  // current sorted list, for lazy dropdowns
 function render(){
   defMap=parseDef(document.getElementById("defCsv").value);
   var info=(LIVE&&LIVE.info)||{};
-  var players=parsePlayers(document.getElementById("playerCsv").value,pos);
+  var players=[];
+  POS.forEach(function(ps){
+    parsePlayers(CSV[ps]||"",ps).forEach(function(p){ p.pos=ps; players.push(p); });
+  });
   if(onlyActive) players=players.filter(function(p){return p.active;});
-  players.forEach(function(p){ p._c=compute(p,pos,info[p.name+"|"+p.team]); });
+  players.forEach(function(p){ p._c=compute(p,p.pos,info[p.name+"|"+p.team]); });
   players.sort(function(a,b){
     if(sortMode==="matchup") return b._c.defMult-a._c.defMult || b._c.prob-a._c.prob;
     if(sortMode==="scheme") return b._c.schMult-a._c.schMult || b._c.prob-a._c.prob;
@@ -226,23 +230,23 @@ function render(){
   if(q){
     var hits=players.filter(function(p){ return (p.name+" "+p.team+" "+p.opp).toLowerCase().indexOf(q)>=0; });
     html+='<div class="sec"><span>Matches</span><small>'+hits.length+' of '+players.length+'</small></div>';
-    html+=hits.length?'<div class="list">'+hits.map(function(p){ return row(p,p._rank,info); }).join("")+'</div>':'<div class="list"><div class="empty">No '+pos.toUpperCase()+' matches “'+esc(query)+'”.</div></div>';
+    html+=hits.length?'<div class="list">'+hits.map(function(p){ return row(p,p._rank,info); }).join("")+'</div>':'<div class="list"><div class="empty">No players match “'+esc(query)+'”.</div></div>';
   } else {
     var label={prob:"Top 15 TD picks",matchup:"Top 15 matchups",scheme:"Top 15 scheme fits"}[sortMode];
     html+='<div class="sec"><span>'+label+'</span><small>tap a player for data and values</small></div>';
     html+='<div class="list">'+players.slice(0,15).map(function(p){ return row(p,p._rank,info); }).join("")+'</div>';
     if(players.length>15){
-      html+='<div class="sec"><span>All other '+pos.toUpperCase()+'s</span><small>'+(players.length-15)+' more</small></div>';
+      html+='<div class="sec"><span>All other players</span><small>'+(players.length-15)+' more</small></div>';
       html+='<div class="list">'+players.slice(15).map(function(p){ return row(p,p._rank,info); }).join("")+'</div>';
     }
   }
   el.innerHTML=html;
   el.querySelectorAll("details.pc[open]").forEach(fillDD);
 }
-// group the current tab's players by game: tap a game to see everyone in it
-var openGames={};
+// every game on one screen: games ordered by their best TD projection, players best first
+var openGames={}, GAME_TOP=6;
 function gamesView(list,info,q){
-  if(!list.length) return '<div class="list"><div class="empty">No '+pos.toUpperCase()+' matches “'+esc(query)+'”.</div></div>';
+  if(!list.length) return '<div class="list"><div class="empty">No players match “'+esc(query)+'”.</div></div>';
   var G={};
   list.forEach(function(p){
     var x=info[p.name+"|"+p.team]||{}, home=x.ha==="@"?p.opp:p.team, away=x.ha==="@"?p.team:p.opp;
@@ -250,44 +254,64 @@ function gamesView(list,info,q){
     var g=G[k]||(G[k]={k:k,day:x.day||"",home:home,away:away,tot:{},ps:[]});
     g.ps.push(p); if(!g.tot[p.team]) g.tot[p.team]=p.total;
   });
-  var games=Object.keys(G).map(function(k){ return G[k]; });
-  games.sort(function(a,b){ return a.day<b.day?-1:a.day>b.day?1:(a.away+a.home<b.away+b.home?-1:1); });
-  var html='<div class="sec"><span>'+games.length+' games</span><small>tap a game to see its '+pos.toUpperCase()+'s</small></div><div class="list">';
+  var games=Object.keys(G).map(function(k){ var g=G[k]; g.ps.sort(function(a,b){ return b._c.prob-a._c.prob; }); return g; });
+  games.sort(function(a,b){ return b.ps[0]._c.prob-a.ps[0]._c.prob; });
+  var html='<div class="sec"><span>'+games.length+(games.length===1?' game':' games')+' · best projection first</span><small>tap a player for data and values</small></div>';
   games.forEach(function(g){
-    g.ps.sort(function(a,b){ return b._c.prob-a._c.prob; });
-    var top=g.ps[0], gk=pos+"|"+g.k, open=openGames[gk]||!!q;
+    var top=g.ps[0], gk=g.k;
     var tt=[g.away,g.home].map(function(t){ return g.tot[t]?t+' '+g.tot[t]:''; }).filter(Boolean).join(' · ');
-    html+='<details class="gm" data-g="'+esc(gk)+'"'+(open?' open':'')+'>'
-      +'<summary><div class="mid"><div class="nm">'+esc(g.away)+' @ '+esc(g.home)+'</div>'
-      +'<div class="sub">'+(g.day?fmtDay(g.day):'')+(tt?' · '+tt:'')+'</div>'
-      +'<div class="sub">Top pick: <b>'+esc(top.name)+'</b> '+Math.round(top._c.prob*100)+'%</div></div>'
-      +'<span class="cnt">'+g.ps.length+'</span><span class="chev">›</span></summary>'
-      +'<div class="gl">'+g.ps.map(function(p,i){ return row(p,i,info); }).join("")+'</div></details>';
+    var first=q?g.ps:g.ps.slice(0,GAME_TOP), rest=q?[]:g.ps.slice(GAME_TOP);
+    html+='<div class="gcard"><div class="ghead"><div class="mid"><div class="nm">'+esc(g.away)+' @ '+esc(g.home)+'</div>'
+      +'<div class="sub">'+(g.day?fmtDay(g.day):'')+(tt?' · '+tt:'')+' · '+g.ps.length+' players</div></div>'
+      +'<div class="best" style="color:'+probColor(top._c.prob)+'">'+Math.round(top._c.prob*100)+'%</div></div>'
+      +'<div class="gl">'+first.map(function(p,i){ return row(p,i,info); }).join("")+'</div>';
+    if(rest.length) html+='<details class="more" data-g="'+esc(gk)+'"'+(openGames[gk]?' open':'')+'><summary>Show '+rest.length+' more</summary>'
+      +'<div class="gl">'+rest.map(function(p,i){ return row(p,i+GAME_TOP,info); }).join("")+'</div></details>';
+    html+='</div>';
   });
-  return html+'</div>';
+  return html;
 }
 function fillDD(det){
   var dd=det.querySelector(".dd"); if(!dd || !dd.dataset.lazy) return;
   var k=det.dataset.k, info=(LIVE&&LIVE.info)||{};
-  var p=CUR.filter(function(x){ return pos+"|"+x.name+"|"+x.team===k; })[0]; if(!p) return;
+  var p=CUR.filter(function(x){ return x.pos+"|"+x.name+"|"+x.team===k; })[0]; if(!p) return;
   dd.innerHTML=dropdown(p,p._c,info[p.name+"|"+p.team]||{}); delete dd.dataset.lazy;
 }
 document.getElementById("list").addEventListener("toggle",function(e){
   var det=e.target; if(!det.classList) return;
-  if(det.classList.contains("gm")){ if(det.open) openGames[det.dataset.g]=1; else delete openGames[det.dataset.g]; return; }
+  if(det.classList.contains("more")){ if(det.open) openGames[det.dataset.g]=1; else delete openGames[det.dataset.g]; return; }
   if(!det.classList.contains("pc")) return;
   if(det.open){ openSet[det.dataset.k]=1; fillDD(det); } else delete openSet[det.dataset.k];
 },true);
 
-function loadTab(p){
-  pos=p;
-  document.querySelectorAll(".tab").forEach(function(t){ t.classList.toggle("on",t.dataset.pos===p); });
-  document.getElementById("dataLabel").textContent=p.toUpperCase();
-  document.getElementById("schema").textContent=SCHEMA[p];
-  document.getElementById("playerCsv").value=(LIVE&&LIVE[p])?LIVE[p]:SAMPLE[p];
-  render();
+function showDataPanel(){
+  document.getElementById("dataPos").value=dataPos;
+  document.getElementById("schema").textContent=SCHEMA[dataPos];
+  document.getElementById("playerCsv").value=CSV[dataPos];
 }
-document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click",function(){ loadTab(t.dataset.pos); window.scrollTo({top:0}); }); });
+function loadData(){
+  POS.forEach(function(ps){ CSV[ps]=(LIVE&&LIVE[ps])?LIVE[ps]:SAMPLE[ps]; });
+  showDataPanel(); render();
+}
+document.getElementById("dataPos").addEventListener("change",function(){ dataPos=this.value; showDataPanel(); });
+document.getElementById("playerCsv").addEventListener("input",function(){ CSV[dataPos]=this.value; });
+
+// light / dark mode: follows the phone until a choice is made, then remembers it
+function curTheme(){ return document.documentElement.getAttribute("data-theme")==="light"?"light":"dark"; }
+function applyTheme(t){
+  document.documentElement.setAttribute("data-theme",t);
+  var b=document.getElementById("themeBtn"); if(b){ b.textContent=t==="light"?"☀":"☾"; b.title=t==="light"?"Light mode (tap for dark)":"Dark mode (tap for light)"; }
+  var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",t==="light"?"#f3f5fa":"#0b1220");
+}
+function savedTheme(){ try{ var t=localStorage.getItem("tdTheme"); return t==="light"||t==="dark"?t:null; }catch(e){ return null; } }
+applyTheme(curTheme());
+document.getElementById("themeBtn").addEventListener("click",function(){
+  var t=curTheme()==="light"?"dark":"light"; applyTheme(t); try{ localStorage.setItem("tdTheme",t); }catch(e){}
+});
+if(window.matchMedia){
+  var mq=matchMedia("(prefers-color-scheme: light)"), onMq=function(e){ if(!savedTheme()) applyTheme(e.matches?"light":"dark"); };
+  if(mq.addEventListener) mq.addEventListener("change",onMq); else if(mq.addListener) mq.addListener(onMq);
+}
 document.getElementById("sort").addEventListener("change",function(){ sortMode=this.value; render(); });
 var qt=null;
 document.getElementById("q").addEventListener("input",function(){ var v=this.value; clearTimeout(qt); qt=setTimeout(function(){ query=v; render(); },120); });
@@ -312,7 +336,7 @@ document.getElementById("resetW").addEventListener("click",function(e){
 document.getElementById("recompute").addEventListener("click",render);
 document.getElementById("recompute2").addEventListener("click",render);
 function dl(n,t){ var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"})); a.download=n; a.click(); }
-document.getElementById("exportPlayers").addEventListener("click",function(){ dl(pos+"_players.csv",document.getElementById("playerCsv").value); });
+document.getElementById("exportPlayers").addEventListener("click",function(){ dl(dataPos+"_players.csv",CSV[dataPos]); });
 document.getElementById("exportDef").addEventListener("click",function(){ dl("defenses.csv",document.getElementById("defCsv").value); });
 
 // ---------- live pull ----------
@@ -395,7 +419,7 @@ function fetchLive(){
         +(m.hasEp?'':' · expected-TD feed unavailable, using TD rate')
         +' · pulled '+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
       showStatus();
-      loadTab(pos);
+      loadData();
       // second pass: the two seasons before (game logs and history vs this opponent), then scheme data
       Promise.all([(+m.season)-1,(+m.season)-2].map(function(y){ return getFile("stats",y).catch(function(){ return null; }); }))
         .then(function(t){
@@ -408,7 +432,7 @@ function fetchLive(){
       document.getElementById("defCsv").value=DEF_SAMPLE;
       setPill("Sample ↻","bad");
       statusParts={main:"Live pull unavailable ("+esc(e.message)+"). Showing sample data, not real players. Tap the pill to try again.",scheme:""}; showStatus();
-      loadTab(pos);
+      loadData();
     });
 }
 document.getElementById("pill").addEventListener("click",fetchLive);

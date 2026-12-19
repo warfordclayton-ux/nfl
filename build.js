@@ -155,12 +155,14 @@ var BUILD = (function(){
     // ---- players ----
     var pool={WR:[],RB:[],TE:[]};
     Object.keys(ros).forEach(function(id){
-      var p=ros[id]; if(p.status!=="ACT") return;
+      // ACT = on the active roster; INA = game-day inactive last week (can play this week, so keep him, flagged)
+      var p=ros[id]; if(p.status!=="ACT" && p.status!=="INA") return;
       var L=logs[id]; if(!L||!L.length) return;
       var nx=next[p.team]; if(!nx) return;                   // bye / no game left
       L.sort(function(a,b){return a.wk-b.wk;});
+      // players who missed the team's last 3 games stay on the board, flagged with the week they last played
       var rw=recentTeamWeeks[p.team]||[], playedRecent=L.some(function(x){ return rw.indexOf(x.wk)>=0; });
-      if(!playedRecent) return;
+      var lastWk=L[L.length-1].wk;
       var g=L.length, rec=L.slice(-recentGames);
       var sum=function(arr,k){ return arr.reduce(function(s,x){return s+x[k];},0); };
       var tpg=0.5*sum(L,"tgt")/g + 0.5*sum(rec,"tgt")/rec.length;
@@ -168,11 +170,13 @@ var BUILD = (function(){
       var tdRate=sum(L,"td")/g;
       var xa=xtd[id], xpg=(xa&&xa.g)? xa.x/xa.g : null;
       var injury=inj[id+"|"+nx.week]||"";
-      var act = /^(out|doubtful)$/i.test(injury)? (injury.toLowerCase()==="out"?"OUT":"D") : (/^questionable$/i.test(injury)?"Q":"1");
+      var act = /^(out|doubtful)$/i.test(injury)? (injury.toLowerCase()==="out"?"OUT":"D") : (/^questionable$/i.test(injury)||p.status==="INA"?"Q":"1");
       var o={ id:id, name:p.name, team:p.team, opp:nx.opp, ha:nx.ha, day:nx.day, total:nx.total||avgTotal, tpg:tpg, cpg:cpg,
-              td:tdRate, x:xpg, g:g, tds:sum(L,"td"), act:act, pos:p.pos, vs:(hist[id]&&hist[id][nx.opp])||null };
-      if(p.pos==="RB"){ if(cpg<0.5 && tpg<0.5) return; o.sortv=cpg+tpg*0.6+tdRate*3; }
-      else { if(tpg<0.5) return; o.sortv=tpg+tdRate*4; }
+              td:tdRate, x:xpg, g:g, tds:sum(L,"td"), act:act, pos:p.pos, vs:(hist[id]&&hist[id][nx.opp])||null,
+              lastWk:lastWk, missed:!playedRecent, ina:p.status==="INA" };
+      // every active WR, RB and TE with a game this season is kept; low-usage players just rank low
+      o.sortv = p.pos==="RB" ? cpg+tpg*0.6+tdRate*3 : tpg+tdRate*4;
+      if(!playedRecent) o.sortv-=100;   // keep league averages built from players who are playing
       pool[p.pos].push(o);
     });
 
@@ -199,6 +203,7 @@ var BUILD = (function(){
     var info={};
     ["WR","RB","TE"].forEach(function(P){ pool[P].forEach(function(o){ var G=games[o.id]||[];
       info[o.name+"|"+o.team]={id:o.id,g:o.g,tds:o.tds,day:o.day,ha:o.ha,vs:o.vs,cpg:o.cpg,tpg:o.tpg,yrs:histYears,
+        lastWk:o.lastWk,missed:o.missed,ina:o.ina,
         last5:G.slice(0,5), vs3:G.filter(function(x){ return x.opp===o.opp; }).slice(0,3)}; }); });
 
     return {

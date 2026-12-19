@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Anytime TD Board · WR / RB / TE</title>
+<title>Anytime TD Board · every game</title>
+<script>(function(){try{var t=localStorage.getItem("tdTheme");}catch(e){}if(t!=="light"&&t!=="dark")t=(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";document.documentElement.setAttribute("data-theme",t);})();</script>
 <style>
   :root{
     --bg:#0b1220; --surface:#121b2e; --surface2:#182339; --line:#24314d; --line2:#2e3d5e;
@@ -17,6 +18,17 @@
     --rose:#fb7185; --roseSoft:rgba(251,113,133,.14);
     --slateSoft:rgba(142,156,183,.13);
     --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --topBg:rgba(11,18,32,.94); color-scheme:dark;
+  }
+  :root[data-theme="light"]{
+    --bg:#f3f5fa; --surface:#ffffff; --surface2:#eef2f8; --line:#dde3ee; --line2:#c9d2e2;
+    --txt:#0f172a; --mut:#526079; --dim:#77839a;
+    --accent:#0d9488; --accentInk:#ffffff; --accentSoft:rgba(13,148,136,.12);
+    --sky:#0369a1; --skySoft:rgba(3,105,161,.10);
+    --gold:#b45309; --goldSoft:rgba(180,83,9,.12);
+    --rose:#e11d48; --roseSoft:rgba(225,29,72,.10);
+    --slateSoft:rgba(82,96,121,.10);
+    --topBg:rgba(243,245,250,.94); color-scheme:light;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{background:var(--bg)}
@@ -26,7 +38,7 @@
   .wrap{max-width:760px;margin:0 auto;padding:0 14px 24px}
 
   /* sticky header */
-  .top{position:sticky;top:0;z-index:5;background:rgba(11,18,32,.94);
+  .top{position:sticky;top:0;z-index:5;background:var(--topBg);
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
     padding:calc(env(safe-area-inset-top) + 10px) 0 10px;border-bottom:1px solid var(--line);margin:0 -14px 12px;}
   .top .in{max-width:760px;margin:0 auto;padding:0 14px}
@@ -37,10 +49,10 @@
     padding:6px 9px;border-radius:999px;white-space:nowrap;cursor:pointer}
   .pill.live{color:var(--accent);border-color:rgba(45,212,191,.35);background:var(--accentSoft)}
   .pill.bad{color:var(--rose);border-color:rgba(251,113,133,.35);background:var(--roseSoft)}
-  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface);
-    border:1px solid var(--line);border-radius:12px;padding:4px}
-  .tab{padding:9px 0;border-radius:9px;text-align:center;cursor:pointer;font-weight:700;color:var(--mut);font-size:14px}
-  .tab.on{background:var(--accent);color:var(--accentInk)}
+  .brand .r{display:flex;gap:8px;align-items:center}
+  .theme{font:600 13px/1 var(--mono);color:var(--mut);background:var(--surface);border:1px solid var(--line);
+    width:30px;height:26px;border-radius:999px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .ps{font:800 10.5px/1 var(--mono);padding:4px 6px;border-radius:6px;background:var(--slateSoft);color:var(--txt);letter-spacing:.03em}
 
   .status{font-size:12px;color:var(--mut);margin:0 0 10px;line-height:1.5}
   .status b{color:var(--txt);font-weight:600}
@@ -97,6 +109,14 @@
   .cnt{font:700 12px/1 var(--mono);color:var(--accent);background:var(--accentSoft);padding:5px 8px;border-radius:999px;flex:none}
   .gl details.pc{background:var(--bg)}
   .gl details.pc>summary{padding-left:18px}
+  .gcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
+  .ghead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;background:var(--surface2);border-bottom:1px solid var(--line)}
+  .ghead .nm{font-size:15px}
+  .ghead .best{font:800 15px/1 var(--mono);flex:none}
+  details.more{border-top:1px solid var(--line)}
+  details.more>summary{list-style:none;cursor:pointer;padding:11px 14px;font-size:13px;font-weight:700;color:var(--accent);text-align:center}
+  details.more>summary::-webkit-details-marker{display:none}
+  details.more[open]>summary{border-bottom:1px solid var(--line)}
 
   /* dropdown */
   .dd{padding:4px 12px 14px 48px;background:var(--surface2)}
@@ -146,12 +166,10 @@
   <div class="top"><div class="in">
     <div class="brand">
       <h1>Anytime <span>TD</span> Board</h1>
-      <span class="pill" id="pill" title="Reload live data">Loading…</span>
-    </div>
-    <div class="tabs">
-      <div class="tab on" data-pos="wr">WR</div>
-      <div class="tab" data-pos="rb">RB</div>
-      <div class="tab" data-pos="te">TE</div>
+      <div class="r">
+        <button class="theme" id="themeBtn" type="button" aria-label="Switch light or dark mode">☾</button>
+        <span class="pill" id="pill" title="Reload live data">Loading…</span>
+      </div>
     </div>
   </div></div>
 
@@ -160,10 +178,10 @@
   <div class="tools">
     <input class="search" id="q" type="search" placeholder="Search player, team or opponent" autocomplete="off" autocorrect="off" spellcheck="false">
     <select class="sort" id="sort" aria-label="Sort">
+      <option value="game" selected>By game</option>
       <option value="prob">Best TD odds</option>
       <option value="matchup">Best matchup</option>
       <option value="scheme">Best scheme fit</option>
-      <option value="game">By game</option>
     </select>
     <div class="tog on" id="activeToggle">Active only</div>
   </div>
@@ -184,8 +202,9 @@
   </details>
 
   <details class="adv">
-    <summary><span>📋 <span id="dataLabel">WR</span> data (CSV)</span><span>›</span></summary>
+    <summary><span>📋 Player data (CSV)</span><span>›</span></summary>
     <div class="advb">
+      <select class="sort" id="dataPos" aria-label="Position data" style="margin-top:2px"><option value="wr">WR data</option><option value="rb">RB data</option><option value="te">TE data</option></select>
       <p class="hint" id="schema"></p>
       <textarea id="playerCsv"></textarea>
       <div class="btnrow"><button class="btn p" id="recompute">Recompute</button><button class="btn" id="exportPlayers">Export CSV</button></div>
@@ -216,8 +235,8 @@
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261219b"></script>
-<script src="/scheme.js?v=20261219b"></script>
-<script src="/app.js?v=20261219b"></script>
+<script src="/build.js?v=20261219c"></script>
+<script src="/scheme.js?v=20261219c"></script>
+<script src="/app.js?v=20261219c"></script>
 </body>
 </html>
