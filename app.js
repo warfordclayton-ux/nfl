@@ -513,6 +513,15 @@ function loadWeather(games){
   });
 }
 
+// title follows the board's week: "NFL WEEK 15", or the playoff round
+function setTitle(week,type){
+  var round={WC:"WILD CARD",DIV:"DIVISIONAL",CON:"CONFERENCE TITLE",SB:"SUPER BOWL"}[type];
+  var label=round||("WEEK "+week);
+  if(!week && !round) return;
+  document.getElementById("title").innerHTML='NFL <span>'+esc(label)+'</span>';
+  document.title="NFL "+(round?round.charAt(0)+round.slice(1).toLowerCase():"Week "+week)+" · Anytime TD Board";
+}
+
 function fetchLive(){
   setPill("Loading…"); statusParts={main:"Loading live NFL data…",scheme:""}; showStatus();
   var today=todayET(), season=seasonFor(today), usedSeason=season, F_CUR;
@@ -536,6 +545,7 @@ function fetchLive(){
         +' · pulled '+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
       showStatus();
       loadData();
+      setTitle(m.week,(d.games&&d.games[0]&&d.games[0].type)||"REG");
       loadWeather(d.games);
       // second pass: the two seasons before (game logs and history vs this opponent), then scheme data
       Promise.all([(+m.season)-1,(+m.season)-2].map(function(y){ return getFile("stats",y).catch(function(){ return null; }); }))

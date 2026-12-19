@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Anytime TD Board · every game</title>
+<title>NFL Week · Anytime TD Board</title>
 <script>(function(){try{var t=localStorage.getItem("tdTheme");}catch(e){}if(t!=="light"&&t!=="dark")t=(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";document.documentElement.setAttribute("data-theme",t);})();</script>
 <style>
   :root{
@@ -45,6 +45,7 @@
   .brand{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
   h1{font-size:19px;margin:0;letter-spacing:-.01em}
   h1 span{color:var(--accent)}
+  .tsub{font:600 11px/1 var(--mono);color:var(--mut);letter-spacing:.06em;text-transform:uppercase;margin-top:4px}
   .pill{font:600 11px/1 var(--mono);color:var(--mut);background:var(--surface);border:1px solid var(--line);
     padding:6px 9px;border-radius:999px;white-space:nowrap;cursor:pointer}
   .pill.live{color:var(--accent);border-color:rgba(45,212,191,.35);background:var(--accentSoft)}
@@ -179,7 +180,7 @@
 <div class="wrap">
   <div class="top"><div class="in">
     <div class="brand">
-      <h1>Anytime <span>TD</span> Board</h1>
+      <div><h1 id="title">NFL <span>WEEK</span></h1><div class="tsub">Anytime TD Board</div></div>
       <div class="r">
         <button class="theme" id="themeBtn" type="button" aria-label="Switch light or dark mode">☾</button>
         <span class="pill" id="pill" title="Reload live data">Loading…</span>
@@ -251,8 +252,8 @@
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261219h"></script>
-<script src="/scheme.js?v=20261219h"></script>
-<script src="/app.js?v=20261219h"></script>
+<script src="/build.js?v=20261219i"></script>
+<script src="/scheme.js?v=20261219i"></script>
+<script src="/app.js?v=20261219i"></script>
 </body>
 </html>
