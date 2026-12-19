@@ -127,6 +127,16 @@ function dropdown(p,c,x){
     +cell("Status",p.tag==="OUT"?"Out":p.tag==="D"?"Doubtful":p.tag==="Q"?"Questionable":"Active")
     +cell("Fair odds",american(c.prob),(1/c.prob).toFixed(2)+" dec")
     +'</div></div>';
+  var pr=project(p,x);
+  if(pr){
+    var pg=pos==="rb"? cell("Rush yds",Math.round(pr.ru),"avg "+Math.round(x.rupg))+cell("Receptions",f1(pr.rec),"avg "+f1(x.recpg))+cell("Rec yds",Math.round(pr.ry),"avg "+Math.round(x.rypg))
+                     : cell("Receptions",f1(pr.rec),"avg "+f1(x.recpg))+cell("Rec yds",Math.round(pr.ry),"avg "+Math.round(x.rypg));
+    pg+=cell("Opp yards allowed",(pos==="rb"?"run ×"+x.dRush.toFixed(2):"pass ×"+x.dRec.toFixed(2)),"vs league");
+    pg+=cell("Weather",(pos==="rb"?"run ×"+pr.we.run.toFixed(2):"pass ×"+pr.we.pass.toFixed(2)),esc(pr.we.note||"no forecast yet"));
+    pg+=cell("Team total ×",pr.tot.toFixed(2),"Vegas")+cell("Scheme ×",pr.sch.toFixed(2),"half strength");
+    h+='<div class="blk"><h4>Stat projection</h4><div class="grid">'+pg+'</div>'
+      +'<p class="note">Season and last-4-game averages (half each), scaled by how many yards '+esc(p.opp)+' allows against the pass or run, the Vegas team total, his scheme fit and the kickoff weather.</p></div>';
+  }
   // data
   var g='';
   if(pos==="rb"){ g+=cell("Carries / g",p.cpg)+cell("Targets / g",p.tpg)+cell("Expected TD / g",p.rzCpg); }
@@ -187,6 +197,33 @@ function gameTable(list,showOpp,empty,rb){
   return '<div class="gt"><table>'+head+body+'</table></div>';
 }
 
+// stat projection: season and last-4 averages, scaled by the opponent's yards allowed and the Vegas team total
+// weather at kickoff: wind, rain or snow and cold cut passing; bad weather leans teams toward the run
+function wxEffect(w){
+  if(!w || w.indoor || w.err || w.temp==null) return {pass:1,run:1,note:w&&w.indoor?"indoors, no effect":""};
+  var pass=1, run=1, why=[];
+  if(w.wind>10){ var cut=Math.min(0.18,(w.wind-10)*0.008); pass-=cut; run+=cut*0.4; why.push("wind "+w.wind+" mph"); }
+  if(w.pop>=50){ if(w.snow){ pass-=0.08; run+=0.03; why.push("snow likely"); } else { pass-=0.04; run+=0.02; why.push("rain likely"); } }
+  if(w.temp<=25){ pass-=0.03; why.push(w.temp+"°F"); }
+  if(w.retract){ pass=1-(1-pass)/2; run=1+(run-1)/2; }   // roof may close: count half
+  return {pass:pass,run:run,note:why.length?why.join(", ")+(w.retract?" (roof may close, half weight)":""):"no weather effect"};
+}
+function gameKeyFor(p,x){ var home=x.ha==="@"?p.opp:p.team, away=x.ha==="@"?p.team:p.opp; return (x.day||"")+"|"+away+"|"+home; }
+function project(p,x){
+  if(!x||x.recpg==null) return null;
+  var tot=Math.pow(Math.max(0.5,(p.total||CFG.avgTotal)/CFG.avgTotal),0.5);
+  var we=wxEffect(WX[gameKeyFor(p,x)]);
+  var sch=(p._c&&p._c.schMult)?Math.pow(p._c.schMult,0.5):1;   // scheme fit, at half strength for yards
+  var pass=Math.pow(x.dRec||1,0.6)*tot*we.pass*sch, run=Math.pow(x.dRush||1,0.6)*tot*we.run*sch;
+  return { rec:x.recpg*(1+(pass-1)*0.6), ry:x.rypg*pass, ru:x.rupg*run, we:we, tot:tot, sch:sch };
+}
+function f1(v){ return (Math.round(v*10)/10).toFixed(1); }
+function projLine(p,x){
+  var pr=project(p,x); if(!pr) return "";
+  var parts = p.pos==="rb" ? [Math.round(pr.ru)+' rush yds', f1(pr.rec)+' rec', Math.round(pr.ry)+' rec yds']
+                           : [f1(pr.rec)+' rec', Math.round(pr.ry)+' yds'];
+  return '<div class="proj">Proj: '+parts.join(' · ')+'</div>';
+}
 function row(p,i,info){
   var c=p._c, x=info[p.name+"|"+p.team]||{}, mg=matchup(c.defMult), key=p.pos+"|"+p.name+"|"+p.team;
   var inj = p.tag==="OUT"?'<span class="tg t-rose">OUT</span>':p.tag==="D"?'<span class="tg t-rose">DOUBTFUL</span>':p.tag==="Q"?'<span class="tg t-gold">'+(x.ina?'INACTIVE LAST GAME':'Q')+'</span>':"";
@@ -195,6 +232,7 @@ function row(p,i,info){
     +'<summary><span class="rank">'+(i+1)+'</span>'
     +'<div class="mid"><div class="nm">'+esc(p.name)+'</div>'
     +'<div class="sub">'+esc(p.team)+' '+(x.ha||"vs")+' '+esc(p.opp)+(x.day?' · '+fmtDay(x.day):'')+'</div>'
+    +projLine(p,x)
     +'<div class="tags"><span class="ps">'+p.pos.toUpperCase()+'</span><span class="tg '+mg.c+'">'+mg.l+'</span>'+schemeTag(c.sf,CFG.w.sch)+inj+'</div></div>'
     +'<div class="pr"><div class="pv" style="color:'+probColor(c.prob)+'">'+Math.round(c.prob*100)+'%</div><div class="po">'+american(c.prob)+'</div></div>'
     +'<span class="chev">›</span></summary>'

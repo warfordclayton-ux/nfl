@@ -90,7 +90,8 @@ var BUILD = (function(){
       var team=tm(s[sh.team]), opp=tm(s[sh.opponent_team]);
       (teamWeeks[team]=teamWeeks[team]||{})[wk]=1;
       var id=s[sh.player_id];
-      if(id){ (logs[id]=logs[id]||[]).push({ wk:wk, tgt:num(s[sh.targets]), car:num(s[sh.carries]), td:recTd+rushTd, team:team, opp:opp }); }
+      if(id){ (logs[id]=logs[id]||[]).push({ wk:wk, tgt:num(s[sh.targets]), car:num(s[sh.carries]), td:recTd+rushTd, team:team, opp:opp,
+        rec:num(s[sh.receptions]), ry:num(s[sh.receiving_yards]), ru:num(s[sh.rushing_yards]) }); }
       if(opp){
         var d=def[opp]||(def[opp]={games:{},WR:0,RB:0,TE:0,recYds:0,rushYds:0});
         d.games[s[sh.game_id]||wk]=1;
@@ -141,6 +142,7 @@ var BUILD = (function(){
     dteams.forEach(function(t){ var d=def[t], g=Object.keys(d.games).length; d.g=g;
       lg.WR+=d.WR; lg.RB+=d.RB; lg.TE+=d.TE; lg.g+=g; lg.rec+=d.recYds; lg.rush+=d.rushYds; });
     var lgPer={ WR:lg.WR/(lg.g||1), RB:lg.RB/(lg.g||1), TE:lg.TE/(lg.g||1) }, lgPass=lg.rec/((lg.rec+lg.rush)||1);
+    var lgRecPg=lg.rec/(lg.g||1), lgRushPg=lg.rush/(lg.g||1);
     var K=4, defLines=[];
     dteams.sort().forEach(function(t){
       var d=def[t], g=d.g||1;
@@ -173,12 +175,17 @@ var BUILD = (function(){
       var tpg=0.5*sum(L,"tgt")/g + 0.5*sum(rec,"tgt")/rec.length;
       var cpg=0.5*sum(L,"car")/g + 0.5*sum(rec,"car")/rec.length;
       var tdRate=sum(L,"td")/g;
+      var blend=function(k){ return 0.5*sum(L,k)/g + 0.5*sum(rec,k)/rec.length; };   // season and last 4, half each
+      var dd=def[nx.opp], dg=(dd&&dd.g)||0;
+      var adj=function(v,lgv){ return (dd&&lgv>0)? Math.max(0.75,Math.min(1.3,((v+4*lgv)/(dg+4))/lgv)) : 1; };   // regressed yards allowed vs league
       var xa=xtd[id], xpg=(xa&&xa.g)? xa.x/xa.g : null;
       var injury=inj[id+"|"+nx.week]||"";
       var act = /^(out|doubtful)$/i.test(injury)? (injury.toLowerCase()==="out"?"OUT":"D") : (/^questionable$/i.test(injury)||p.status==="INA"?"Q":"1");
       var o={ id:id, name:p.name, team:p.team, opp:nx.opp, ha:nx.ha, day:nx.day, total:nx.total||avgTotal, tpg:tpg, cpg:cpg,
               td:tdRate, x:xpg, g:g, tds:sum(L,"td"), act:act, pos:p.pos, vs:(hist[id]&&hist[id][nx.opp])||null,
-              lastWk:lastWk, missed:!playedRecent, ina:p.status==="INA" };
+              lastWk:lastWk, missed:!playedRecent, ina:p.status==="INA",
+              recpg:blend("rec"), rypg:blend("ry"), rupg:blend("ru"),
+              dRec:adj(dd?dd.recYds:0,lgRecPg), dRush:adj(dd?dd.rushYds:0,lgRushPg) };
       // every active WR, RB and TE with a game this season is kept; low-usage players just rank low
       o.sortv = p.pos==="RB" ? cpg+tpg*0.6+tdRate*3 : tpg+tdRate*4;
       if(!playedRecent) o.sortv-=100;   // keep league averages built from players who are playing
@@ -208,7 +215,7 @@ var BUILD = (function(){
     var info={};
     ["WR","RB","TE"].forEach(function(P){ pool[P].forEach(function(o){ var G=games[o.id]||[];
       info[o.name+"|"+o.team]={id:o.id,g:o.g,tds:o.tds,day:o.day,ha:o.ha,vs:o.vs,cpg:o.cpg,tpg:o.tpg,yrs:histYears,
-        lastWk:o.lastWk,missed:o.missed,ina:o.ina,
+        lastWk:o.lastWk,missed:o.missed,ina:o.ina,recpg:o.recpg,rypg:o.rypg,rupg:o.rupg,dRec:o.dRec,dRush:o.dRush,
         last5:G.slice(0,5), vs3:G.filter(function(x){ return x.opp===o.opp; }).slice(0,3)}; }); });
 
     return {
