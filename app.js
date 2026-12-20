@@ -31,6 +31,7 @@ var SCHEMA={
   rb:"Columns: name, team, opp, carries/g, xTD/g (red-zone role), targets/g, TD/g, teamTotal, status (1 / Q / D / OUT)"
 };
 
+var posFilter=(function(){ try{ var v=localStorage.getItem("tdPos"); return /^(wr|rb|te)$/.test(v)?v:"all"; }catch(e){ return "all"; } })();
 var POS=["wr","rb","te"], dataPos="wr", CSV={wr:"",rb:"",te:""}, sortMode="game", onlyActive=true, query="";
 var defMap={}, LIVE=null, SCH=null, LIVE_F=null, statusParts={main:"",scheme:""};
 var openSet={};   // keep dropdowns open across re-renders
@@ -130,8 +131,14 @@ function cell(k,v,sub){ return '<div class="cell"><div class="k">'+k+'</div><div
 function dropdown(p,c,x){
   var h="", pos=p.pos;
   // this week
+  var mg=matchup(c.defMult);
+  var inj = p.tag==="OUT"?'<span class="tg t-rose">OUT</span>':p.tag==="D"?'<span class="tg t-rose">DOUBTFUL</span>':p.tag==="Q"?'<span class="tg t-gold">'+(x.ina?'INACTIVE LAST GAME':'QUESTIONABLE')+'</span>':"";
+  if(x.missed && x.lastWk) inj+='<span class="tg t-gold">LAST PLAYED WK '+x.lastWk+'</span>';
+  h+='<div class="tags ddtags"><span class="tg '+mg.c+'">'+mg.l+'</span>'+schemeTag(c.sf,CFG.w.sch)+inj+'</div>';
+  var wxo=WX[gameKeyFor(p,x)], wtx=(wxo&&!wxo.err)?wxText(wxo):"";
   h+='<div class="blk"><h4>This week</h4><div class="grid">'
     +cell("Opponent",(x.ha||"vs")+" "+esc(p.opp),x.day?fmtDay(x.day):"")
+    +(wtx?cell("Kickoff weather",(WX[gameKeyFor(p,x)].indoor?"🏟️":WX[gameKeyFor(p,x)].icon||"")+" "+(WX[gameKeyFor(p,x)].temp!=null?WX[gameKeyFor(p,x)].temp+"°F":""),esc(wtx)):"")
     +cell("Team total",p.total,"Vegas")
     +cell("Status",p.tag==="OUT"?"Out":p.tag==="D"?"Doubtful":p.tag==="Q"?"Questionable":"Active")
     +cell("Fair odds",american(c.prob),(c.prob>=0.999?"he scored":(1/c.prob).toFixed(2)+" dec"))
@@ -308,11 +315,11 @@ function projLine(p,x){
   var pr=project(p,x); if(!pr) return "";
   var parts = p.pos==="rb" ? [Math.round(pr.ru)+' rush yds', f1(pr.rec)+' rec', Math.round(pr.ry)+' rec yds']
                            : [f1(pr.rec)+' rec', Math.round(pr.ry)+' yds'];
-  var lv="";
   if(p._live){ var st=p._live.st;
-    var now = p.pos==="rb" ? [st.ru+' rush yds', st.rec+' rec', st.ry+' rec yds'] : [st.rec+' rec', st.ry+' yds'];
-    lv='<div class="lvline"><b>Live</b> '+now.join(' · ')+(st.td?' · <b>'+st.td+' TD</b>':'')+'</div>'; }
-  return lv+'<div class="proj">'+(p._live?'Proj final: ':'Proj: ')+parts.join(' · ')+'</div>';
+    var now = p.pos==="rb" ? [st.ru+' rush', st.rec+' rec', st.ry+' yds'] : [st.rec+' rec', st.ry+' yds'];
+    var fin = p.pos==="rb" ? [Math.round(pr.ru)+' rush', f1(pr.rec)+' rec'] : [f1(pr.rec)+' rec', Math.round(pr.ry)+' yds'];
+    return '<div class="proj lvline"><b>Live</b> '+now.join(' · ')+(st.td?' · <b>'+st.td+' TD</b>':'')+' <span class="arr">→</span> '+fin.join(' · ')+'</div>'; }
+  return '<div class="proj">Proj: '+parts.join(' · ')+'</div>';
 }
 // round headshot with a ring; initials when the roster has no photo
 function avatar(p,x){
@@ -324,12 +331,13 @@ function row(p,i,info){
   var inj = p.tag==="OUT"?'<span class="tg t-rose">OUT</span>':p.tag==="D"?'<span class="tg t-rose">DOUBTFUL</span>':p.tag==="Q"?'<span class="tg t-gold">'+(x.ina?'INACTIVE LAST GAME':'Q')+'</span>':"";
   if(x.missed && x.lastWk) inj+='<span class="tg t-gold">LAST PLAYED WK '+x.lastWk+'</span>';
   if(p._live && p._live.st.td) inj='<span class="tg t-scored">✓ SCORED</span>'+inj;
+  // slim card: name with position and status, one projection line; matchup, scheme and injury details live in the dropdown
+  var flag = p._live&&p._live.st.td ? '<span class="tg t-scored">✓ SCORED</span>' : p.tag==="OUT"?'<span class="fl fl-r">OUT</span>':p.tag==="D"?'<span class="fl fl-r">D</span>':p.tag==="Q"?'<span class="fl fl-g">Q</span>':"";
   return '<details class="pc'+(i<15?' top15':'')+'" data-k="'+esc(key)+'"'+(openSet[key]?' open':'')+'>'
     +'<summary><span class="rank">'+(i+1)+'</span>'+avatar(p,x)
-    +'<div class="mid"><div class="nm">'+esc(p.name)+'</div>'
-    +'<div class="sub">'+esc(p.team)+' '+(x.ha||"vs")+' '+esc(p.opp)+(x.day?' · '+fmtDay(x.day):'')+'</div>'
-    +projLine(p,x)
-    +'<div class="tags"><span class="ps">'+p.pos.toUpperCase()+'</span><span class="tg '+mg.c+'">'+mg.l+'</span>'+schemeTag(c.sf,CFG.w.sch)+inj+'</div></div>'
+    +'<div class="mid"><div class="nm"><span class="nmt">'+esc(p.name)+'</span><span class="ps">'+p.pos.toUpperCase()+'</span>'+flag+'</div>'
+    +(sortMode!=="game"?'<div class="sub">'+esc(p.team)+' '+(x.ha||"vs")+' '+esc(p.opp)+(x.day?' · '+fmtDay(x.day):'')+'</div>':'')
+    +projLine(p,x)+'</div>'
     +'<div class="pr"><div class="pv" style="color:'+probColor(c.prob)+'">'+Math.round(c.prob*100)+'%</div><div class="po">'+american(c.prob)+'</div></div>'
     +'<span class="chev">›</span></summary>'
     +'<div class="dd" data-lazy="1"></div></details>';
@@ -344,6 +352,7 @@ function render(){
     parsePlayers(CSV[ps]||"",ps).forEach(function(p){ p.pos=ps; players.push(p); });
   });
   if(onlyActive) players=players.filter(function(p){return p.active;});
+  if(posFilter!=="all") players=players.filter(function(p){ return p.pos===posFilter; });
   // finished games come off the board
   var KOT={}; ((LIVE&&LIVE.games)||[]).forEach(function(gm){ KOT[gm.k]=gm.time||""; });
   players=players.filter(function(p){ var x=info[p.name+"|"+p.team]; if(!x||!x.day) return true;
@@ -389,9 +398,11 @@ function render(){
 // every game on one screen: games ordered by their best TD projection, players best first
 var openGames={}, GAME_TOP=6;
 // shrunk games: remembered on this device. def = collapse-all state, keys = games tapped since
-var SHUT=(function(){ try{ var s=JSON.parse(localStorage.getItem("tdShut")||"null"); if(s&&typeof s==="object") return {def:!!s.def,keys:s.keys||{}}; }catch(e){} return {def:false,keys:{}}; })();
-function saveShut(){ try{ localStorage.setItem("tdShut",JSON.stringify(SHUT)); }catch(e){} }
-function isShut(k){ return Object.prototype.hasOwnProperty.call(SHUT.keys,k)? !!SHUT.keys[k] : SHUT.def; }
+// def null = default view: live games and the next kickoff open, the rest folded. Collapse all / Expand all set it to true / false.
+var SHUT=(function(){ try{ var s=JSON.parse(localStorage.getItem("tdShut2")||"null"); if(s&&typeof s==="object") return {def:s.def===true||s.def===false?s.def:null,keys:s.keys||{}}; }catch(e){} return {def:null,keys:{}}; })();
+function saveShut(){ try{ localStorage.setItem("tdShut2",JSON.stringify(SHUT)); }catch(e){} }
+var OPEN_BY_DEFAULT={};
+function isShut(k){ if(Object.prototype.hasOwnProperty.call(SHUT.keys,k)) return !!SHUT.keys[k]; return SHUT.def===null? !OPEN_BY_DEFAULT[k] : SHUT.def; }
 function gamesView(list,info,q){
   if(!list.length) return '<div class="list"><div class="empty">No players match “'+esc(query)+'”.</div></div>';
   var G={};
@@ -411,6 +422,9 @@ function gamesView(list,info,q){
     var ka=a.ko==null?Infinity:a.ko, kb=b.ko==null?Infinity:b.ko;
     return (ka-kb) || (b.ps[0]._c.prob-a.ps[0]._c.prob);
   });
+  OPEN_BY_DEFAULT={}; var firstNext=null;
+  games.forEach(function(g){ if(g.past) OPEN_BY_DEFAULT[g.k]=1; else if(!firstNext) firstNext=g; });
+  if(firstNext) OPEN_BY_DEFAULT[firstNext.k]=1;
   var allShut=games.every(function(g){ return isShut(g.k); });
   var nLive=games.filter(function(g){ return g.past; }).length, nNext=games.length-nLive;
   var html='<div class="sec"><span>'+games.length+(games.length===1?' game':' games')+(nLive?' · '+nLive+' live':'')+'</span>'
@@ -422,11 +436,10 @@ function gamesView(list,info,q){
     var tt=[g.away,g.home].map(function(t){ return g.tot[t]?t+' '+g.tot[t]:''; }).filter(Boolean).join(' · ');
     var first=q?g.ps:g.ps.slice(0,GAME_TOP), rest=q?[]:g.ps.slice(GAME_TOP);
     var sc=g.lb? g.away+' '+(g.lb.score[g.away]||0)+' · '+g.home+' '+(g.lb.score[g.home]||0)+' · '+qtrLabel(g.lb) : '';
-    html+='<div class="gcard'+(g.past?' live':'')+(!q&&isShut(gk)?' shut':'')+'"><div class="ghead" data-g="'+esc(gk)+'" role="button" aria-label="Shrink or expand this game"><div class="mid"><div class="nm">'+esc(g.away)+' <i>@</i> '+esc(g.home)+'<span class="gtag">'+g.ps.length+' players</span></div>'
+    html+='<div class="gcard'+(g.past?' live':'')+(!q&&isShut(gk)?' shut':'')+'"><div class="ghead" data-g="'+esc(gk)+'" role="button" aria-label="Shrink or expand this game"><div class="mid"><div class="nm">'+esc(g.away)+' <i>@</i> '+esc(g.home)+wxChip(WX[gk])+'<span class="gtag">'+g.ps.length+' players</span></div>'
       +(sc?'<div class="sub scline">'+esc(sc)+'</div>':'')
       +'<div class="sub">'+(g.past&&!sc?'<b class="kicked">In progress</b> · ':'')+(g.day?fmtDay(g.day):'')+(g.time?' · '+fmtKick(g.time)+' ET':'')+(tt?' · '+tt:'')+'</div>'
-      +wxLine(WX[gk])
-      +'<div class="sub tp">Top pick: <b>'+esc(top.name)+'</b> '+top.pos.toUpperCase()+'</div></div>'
+      +'<div class="sub tp">'+(g.past&&sc?'':(g.time?fmtKick(g.time)+' ET · ':''))+'Top pick: <b>'+esc(top.name)+'</b> '+top.pos.toUpperCase()+' · '+Math.round(top._c.prob*100)+'%</div></div>'
       +'<div class="best" style="color:'+probColor(top._c.prob)+'">'+Math.round(top._c.prob*100)+'%</div><span class="chev">›</span></div>'
       +'<div class="gl">'+first.map(function(p,i){ return row(p,i,info); }).join("")+'</div>';
     if(rest.length) html+='<details class="more" data-g="'+esc(gk)+'"'+(openGames[gk]?' open':'')+'><summary>Show '+rest.length+' more</summary>'
@@ -490,6 +503,13 @@ document.getElementById("sort").addEventListener("change",function(){ sortMode=t
 document.getElementById("tabs").addEventListener("click",function(e){ var b=e.target.closest("button[data-s]"); if(!b) return;
   var sel=document.getElementById("sort"); sel.value=b.getAttribute("data-s"); sel.dispatchEvent(new Event("change")); });
 syncTabs();
+function syncChips(){ [].forEach.call(document.querySelectorAll("#chips button"),function(b){ var on=b.getAttribute("data-p")===posFilter; b.classList.toggle("on",on); b.setAttribute("aria-pressed",on?"true":"false"); }); }
+document.getElementById("chips").addEventListener("click",function(e){ var b=e.target.closest("button[data-p]"); if(!b) return;
+  posFilter=b.getAttribute("data-p"); try{ localStorage.setItem("tdPos",posFilter); }catch(_){} syncChips(); render(); });
+syncChips();
+// (1) tools behind the gear button
+document.getElementById("gearBtn").addEventListener("click",function(){ var t=document.getElementById("toolsBox"), open=t.hidden; t.hidden=!open;
+  this.classList.toggle("on",open); this.setAttribute("aria-expanded",open?"true":"false"); if(open&&t.scrollIntoView) t.scrollIntoView({behavior:"smooth",block:"start"}); });
 var qt=null;
 document.getElementById("q").addEventListener("input",function(){ var v=this.value; clearTimeout(qt); qt=setTimeout(function(){ query=v; render(); },120); });
 document.getElementById("activeToggle").addEventListener("click",function(){
@@ -594,14 +614,19 @@ function wxIcon(code,snow){
   if(code===1||code===2) return "⛅";
   return "☀️";
 }
-function wxLine(w){
+function wxText(w){
   if(!w) return "";
-  if(w.indoor) return '<div class="sub wx">🏟️ Indoors ('+esc(w.why)+')</div>';
-  if(w.err) return '<div class="sub wx">Weather: '+esc(w.err)+'</div>';
-  var wet=w.snow?'Snow '+w.pop+'%':'Rain '+w.pop+'%';
-  return '<div class="sub wx">'+w.icon+' <b>'+w.temp+'°F</b> · wind '+w.wind+' mph'+(w.gust>=w.wind+8?' (gusts '+w.gust+')':'')+' · '+wet
-    +(w.retract?' · retractable roof, may close':'')+'</div>';
+  if(w.indoor) return 'Indoors ('+w.why+')';
+  if(w.err) return 'Weather: '+w.err;
+  return w.temp+'°F · wind '+w.wind+' mph'+(w.gust>=w.wind+8?' (gusts '+w.gust+')':'')+' · '+(w.snow?'Snow ':'Rain ')+w.pop+'%'+(w.retract?' · retractable roof, may close':'');
 }
+// game header weather: a small icon and temp (wind flag when it's strong); the full forecast is in the tooltip and each player's details
+function wxChip(w){
+  if(!w||w.err) return "";
+  if(w.indoor) return '<span class="wxc" title="'+esc(wxText(w))+'">🏟️ Dome</span>';
+  return '<span class="wxc" title="'+esc(wxText(w))+'">'+w.icon+' '+w.temp+'°'+(w.wind>=15?' · 💨 '+w.wind:'')+(w.snow||w.pop>=50?' · '+(w.snow?'❄️':'💧')+w.pop+'%':'')+'</span>';
+}
+function wxLine(w){ var t=wxText(w); return t?'<div class="sub wx">'+esc(t)+'</div>':""; }
 function loadWeather(games){
   WX={};
   if(!games||!games.length) return Promise.resolve();

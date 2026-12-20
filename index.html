@@ -287,6 +287,32 @@
   .lvline b{color:var(--txt)}
   .t-scored{background:rgba(255,215,0,.12);color:#ffd84d;border:1px solid rgba(255,215,0,.5)}
   :root[data-theme="light"] .t-scored{color:#9a6b00;background:rgba(154,107,0,.10);border-color:rgba(154,107,0,.4)}
+
+  /* cleanup: gear, position chips, slim cards, compact game headers */
+  #gearBtn.on{color:var(--accent);border-color:var(--accent)}
+  .chips{display:flex;gap:6px;margin:0 0 12px}
+  .chips button{flex:1;background:var(--surface);border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:7px 0;cursor:pointer;
+    font:700 11px/1 var(--mono);letter-spacing:.14em}
+  .chips button.on{color:var(--accent);border-color:var(--accent);background:var(--accentSoft);box-shadow:0 0 10px -4px var(--glow)}
+  .nm{display:flex;align-items:center;gap:6px;min-width:0}
+  .nmt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .nm .ps{flex:none;font-size:9px;padding:3px 6px}
+  .fl{flex:none;font:800 9.5px/1 var(--mono);padding:3px 6px;border-radius:999px;letter-spacing:.06em}
+  .fl-g{background:var(--goldSoft);color:var(--gold)} .fl-r{background:var(--roseSoft);color:var(--rose)}
+  .nm .tg{flex:none}
+  details.pc>summary{min-height:60px;padding-top:10px;padding-bottom:10px}
+  .proj{margin-top:4px}
+  .lvline .arr{color:var(--dim)}
+  .ddtags{margin:10px 0 2px}
+  .wxc{font:600 11px/1 var(--mono);letter-spacing:.02em;color:var(--mut);text-transform:none;white-space:nowrap}
+  .gtag{margin-left:auto}
+  .ghead .tp{display:none}
+  .gcard.shut .ghead{padding:8px 2px}
+  .gcard.shut .ghead .sub:not(.tp):not(.scline){display:none}
+  .gcard.shut .ghead .nm{font-size:16px}
+  .gcard.shut .ghead .tp{display:block;margin-top:2px}
+  .gcard.shut .ghead .best{font-size:17px;padding:5px 7px}
+  .gcard.shut .gtag{display:none}
 </style>
 </head>
 <body>
@@ -296,6 +322,7 @@
       <div class="hd"><h1 id="title">NFL <span>WEEK</span></h1><div class="wkline" id="wkLine">Week · <span id="sortLbl">sorted by game</span></div></div>
       <div class="r">
         <span class="wk" id="wkTile" hidden></span>
+        <button class="theme" id="gearBtn" type="button" aria-label="Model settings and data" aria-expanded="false" title="Model settings and data">⚙</button>
         <button class="theme" id="themeBtn" type="button" aria-label="Switch light or dark mode">☾</button>
         <span class="pill" id="pill" title="Reload live data">Loading…</span>
       </div>
@@ -307,6 +334,10 @@
 
   <div class="tabs" id="tabs" role="group" aria-label="Sort">
     <button type="button" data-s="game">By game</button><button type="button" data-s="prob">TD odds</button><button type="button" data-s="matchup">Matchup</button><button type="button" data-s="scheme">Scheme fit</button>
+  </div>
+
+  <div class="chips" id="chips" role="group" aria-label="Position">
+    <button type="button" data-p="all">All</button><button type="button" data-p="wr">WR</button><button type="button" data-p="rb">RB</button><button type="button" data-p="te">TE</button>
   </div>
 
   <div class="tools">
@@ -322,6 +353,8 @@
 
   <div id="list"></div>
 
+  <div id="toolsBox" hidden>
+  <div class="sec"><span>⚙ Model settings and data</span><small>tap ⚙ at the top to hide</small></div>
   <details class="adv">
     <summary><span>⚙ Model weights</span><span>›</span></summary>
     <div class="advb">
@@ -354,6 +387,8 @@
     </div>
   </details>
 
+  </div>
+
   <details class="adv">
     <summary><span>ℹ How it works and where the data comes from</span><span>›</span></summary>
     <div class="advb about">
@@ -371,8 +406,8 @@
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261220c"></script>
-<script src="/scheme.js?v=20261220c"></script>
-<script src="/app.js?v=20261220c"></script>
+<script src="/build.js?v=20261220d"></script>
+<script src="/scheme.js?v=20261220d"></script>
+<script src="/app.js?v=20261220d"></script>
 </body>
 </html>
