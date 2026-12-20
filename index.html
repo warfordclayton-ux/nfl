@@ -765,6 +765,49 @@ dialog::backdrop{background:#020714ac;backdrop-filter:blur(5px);-webkit-backdrop
  .playerFilters{gap:.33rem}
 }
 
+
+/* finished games, past weeks and the Tuesday recap */
+.finalText{color:var(--muted);font-weight:700;font-size:.82rem;margin-left:.45rem}
+.playerRow.done{opacity:.78}
+.matchCard.doneGame{opacity:.9}
+.recap{margin-bottom:1.4rem}
+.recapHead h2{font-size:1.6rem;letter-spacing:-.04em;margin:.2rem 0}
+.recap .eyebrow{display:flex;align-items:center;gap:.4rem;color:var(--blue);font-weight:700;font-size:.85rem;text-transform:uppercase;letter-spacing:.04em}
+.recap .eyebrow .ico{width:1rem;height:1rem}
+.leadGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.8rem;margin:.8rem 0}
+.lead{padding:.9rem 1rem}
+.lead h3{display:flex;align-items:center;gap:.45rem;font-size:.95rem;margin-bottom:.4rem}
+.lead h3 .ico{width:1rem;height:1rem;color:var(--blue)}
+.perf{display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-top:1px solid var(--outline)}
+.lead h3+.perf{border-top:0}
+.perf .crest{width:1.7rem;height:1.8rem;flex:none}
+.perf>span:nth-child(2){display:flex;flex-direction:column;min-width:0;flex:1}
+.perf b{color:var(--fg);font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perf small{color:var(--muted);font-size:.78rem}
+.perfStat{text-align:right;font-weight:700;color:var(--fg);font-size:.9rem;display:flex;flex-direction:column;align-items:flex-end}
+.perfStat small{font-weight:400}
+.news{padding:.3rem 1rem}
+.newsItem{padding:.85rem 0;border-top:1px solid var(--outline)}
+.newsItem:first-child{border-top:0}
+.newsItem h4{font-size:.98rem;line-height:1.35;color:var(--fg);margin:.25rem 0}
+.newsItem h4 a{color:inherit;text-decoration:none}
+.newsItem h4 a:hover{color:var(--blue)}
+.newsItem p{color:var(--body);font-size:.9rem;margin:.2rem 0}
+.newsItem small{color:var(--muted);font-size:.78rem}
+.weekBox{margin-bottom:.85rem;padding:0 1.1rem}
+.weekBox summary{display:flex;align-items:center;gap:.8rem;min-height:3.6rem;cursor:pointer;list-style:none}
+.weekBox summary::-webkit-details-marker{display:none}
+.weekBox summary b{font-size:1.05rem;color:var(--fg)}
+.weekBox summary .ico{margin-left:auto;transition:transform .2s}
+.weekBox[open] summary .ico{transform:rotate(180deg)}
+.weekBox[open]{padding-bottom:1rem}
+.weekScores{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.55rem;margin:.4rem 0 .6rem}
+.wscore{padding:.55rem .7rem;display:flex;flex-direction:column;gap:.2rem;font-size:.88rem;color:var(--muted);background:var(--shade)}
+.wscore span{display:flex;align-items:center;gap:.4rem}
+.wscore span b{margin-left:auto}
+.wscore .win{color:var(--fg);font-weight:700}
+.wscore .crest{width:1.3rem;height:1.4rem}
+.wscore small{font-size:.74rem}
 </style>
 </head>
 <body>
@@ -784,6 +827,7 @@ dialog::backdrop{background:#020714ac;backdrop-filter:blur(5px);-webkit-backdrop
       <button data-nav="board"><span data-icon="rank"></span>Rankings</button>
       <button data-nav="games"><span data-icon="calendar"></span>Games</button>
       <button data-nav="saved"><span data-icon="star"></span>Watchlist<span id="nSaved" hidden></span></button>
+      <button data-nav="weeks"><span data-icon="time"></span>Weeks</button>
     </nav>
     <div class="headTools">
       <button class="sync" id="sync" aria-label="Refresh scores and weather" title="Refresh scores and weather"><span class="signal"></span><span id="synctext">Checking scores</span><span data-icon="refresh"></span></button>
@@ -796,6 +840,7 @@ dialog::backdrop{background:#020714ac;backdrop-filter:blur(5px);-webkit-backdrop
 <main id="main" class="wrap" tabindex="-1">
   <div class="notice" id="notice" role="status" hidden></div>
   <div id="home">
+    <section id="recap" class="recap" aria-label="Last week recap" hidden></section>
     <div class="overview" id="overview">
       <section id="spot" aria-label="Player spotlight" aria-roledescription="carousel"></section>
       <aside id="slate" aria-label="Upcoming games"></aside>
@@ -882,21 +927,32 @@ var BUILD = (function(){
       ros[id]={ name:clean(r[rh.full_name]), team:tm(r[rh.team]), pos:pos, status:r[rh.status], hs:hs,espn:r[rh.espn_id],jersey:r[rh.jersey_number] };
     }
 
-    // ---- schedule: next unplayed game per team + Vegas implied totals ----
+    // ---- schedule: this week's whole slate (finished games stay on it) + Vegas implied totals ----
+    // The slate is the earliest week that still has a game to play; once its last game is final, the board moves on.
     var G=parseCSV(F.sched), gh=hdr(G), next={}, lastPlayed="", totals=[];
-    var teamDay={};
+    var teamDay={}, slateWeek=0, archGames={};
     for(var i=1;i<G.length;i++){
       var g=G[i]; if(g[gh.season]!==season) continue;
-      [tm(g[gh.home_team]),tm(g[gh.away_team])].forEach(function(t){ (teamDay[t]=teamDay[t]||{})[+g[gh.week]]=g[gh.gameday]||""; });
+      var wk0=+g[gh.week];
+      [tm(g[gh.home_team]),tm(g[gh.away_team])].forEach(function(t){ (teamDay[t]=teamDay[t]||{})[wk0]=g[gh.gameday]||""; });
       var played = g[gh.home_score]!=="" && g[gh.home_score]!=null;
       var day=g[gh.gameday]||"";
-      if(played){ if(day>lastPlayed) lastPlayed=day; continue; }
+      if(played){ if(day>lastPlayed) lastPlayed=day;
+        (archGames[wk0]=archGames[wk0]||[]).push({ away:tm(g[gh.away_team]), home:tm(g[gh.home_team]), as:num(g[gh.away_score]), hs:num(g[gh.home_score]),
+          day:day, time:g[gh.gametime]||"", type:g[gh.game_type]||"REG" });
+        continue; }
       if(day<today) continue;
+      if(!slateWeek || wk0<slateWeek) slateWeek=wk0;
+    }
+    for(var i=1;i<G.length;i++){
+      var g=G[i]; if(g[gh.season]!==season || +g[gh.week]!==slateWeek) continue;
+      var played = g[gh.home_score]!=="" && g[gh.home_score]!=null;
+      var day=g[gh.gameday]||"";
       var home=tm(g[gh.home_team]), away=tm(g[gh.away_team]);
       var T=num(g[gh.total_line]), S=num(g[gh.spread_line]);
       var sortk=day+" "+(g[gh.gametime]||"");
       var info={ week:+g[gh.week], day:day, type:g[gh.game_type], k:sortk };
-      var gm={ type:g[gh.game_type]||"REG", away:away, home:home, day:day, time:g[gh.gametime]||"", roof:(g[gh.roof]||"").toLowerCase(), sid:g[gh.stadium_id]||"", stadium:clean(g[gh.stadium]), week:info.week };
+      var gm={ type:g[gh.game_type]||"REG", away:away, home:home, day:day, time:g[gh.gametime]||"", roof:(g[gh.roof]||"").toLowerCase(), sid:g[gh.stadium_id]||"", stadium:clean(g[gh.stadium]), week:info.week, done:played };
       [[home,away,T>0?T/2+S/2:0,"vs"],[away,home,T>0?T/2-S/2:0,"@"]].forEach(function(x){
         if(!next[x[0]] || sortk<next[x[0]].k){
           next[x[0]]={ opp:x[1], total:r2(x[2]), ha:x[3], week:info.week, day:info.day, type:info.type, k:sortk, gm:gm };
@@ -976,11 +1032,23 @@ var BUILD = (function(){
     };
 
     // ---- weekly stats: player logs + defense TDs/yards allowed ----
-    var S=parseCSV(F.stats), sh=hdr(S), logs={}, def={}, teamWeeks={}, lastStatWeek=0;
+    var S=parseCSV(F.stats), sh=hdr(S), logs={}, def={}, teamWeeks={}, lastStatWeek=0, arch={};
+    var archRow=function(s,wk){
+      var pos=(s[sh.position]||"").toUpperCase(); if(pos!=="QB"&&pos!=="RB"&&pos!=="WR"&&pos!=="TE") return;
+      var o={ n:clean(s[sh.player_display_name]||s[sh.player_name]), t:tm(s[sh.team]), o:tm(s[sh.opponent_team]), p:pos,
+        car:num(s[sh.carries]), ru:num(s[sh.rushing_yards]), rec:num(s[sh.receptions]), ry:num(s[sh.receiving_yards]),
+        cmp:num(s[sh.completions]), att:num(s[sh.attempts]), py:num(s[sh.passing_yards]), ptd:num(s[sh.passing_tds]),
+        td:num(s[sh.rushing_tds])+num(s[sh.receiving_tds]) };
+      if(!o.n || !(o.td||o.ptd||o.ru||o.ry||o.py)) return;
+      (arch[wk]=arch[wk]||[]).push(o);
+    };
     for(var i=1;i<S.length;i++){
       var s=S[i]; if(s[sh.season]!==season) continue;
       var st=s[sh.season_type]||"REG"; if(st!=="REG"&&st!=="POST") continue;
-      var wk=num(s[sh.week]); lastStatWeek=Math.max(lastStatWeek,wk);
+      var wk=num(s[sh.week]);
+      archRow(s,wk);
+      if(slateWeek && wk>=slateWeek) continue;          // pregame model: only games before this week's slate
+      lastStatWeek=Math.max(lastStatWeek,wk);
       var pg=(s[sh.position_group]||s[sh.position]||"").toUpperCase();
       var recTd=num(s[sh.receiving_tds]), rushTd=num(s[sh.rushing_tds]);
       var team=tm(s[sh.team]), opp=tm(s[sh.opponent_team]);
@@ -1135,8 +1203,17 @@ var BUILD = (function(){
         cmppg:o.cmppg,attpg:o.attpg,pypg:o.pypg,ptdpg:o.ptdpg,intpg:o.intpg,
         last5:G.slice(0,5), vs3:G.filter(function(x){ return x.opp===o.opp; }).slice(0,3)}; }); });
 
+    // ---- past weeks: final scores, every anytime TD scorer and the top yardage games ----
+    var archive={};
+    Object.keys(archGames).forEach(function(w){
+      var L=arch[w]||[], top=function(k,n){ return L.filter(function(o){ return o[k]>0; }).sort(function(a,b){ return b[k]-a[k]; }).slice(0,n); };
+      archive[w]={ games:archGames[w].sort(function(a,b){ return (a.day+a.time).localeCompare(b.day+b.time); }),
+        tds:L.filter(function(o){ return o.td>0; }).sort(function(a,b){ return b.td-a.td || (b.ru+b.ry)-(a.ru+a.ry); }),
+        pass:top("py",8), rush:top("ru",8), recv:top("ry",8) };
+    });
+
     return {
-      ok:true,
+      ok:true, archive:archive, slateWeek:slateWeek,
       wr:pool.WR.map(function(o){return line(o,"WR");}).join("\n"),
       rb:pool.RB.map(function(o){return line(o,"RB");}).join("\n"),
       te:pool.TE.map(function(o){return line(o,"TE");}).join("\n"),
@@ -1445,6 +1522,8 @@ function compute(pl,pos,info){
 function american(p){ if(p<=0)return"—"; if(p>=0.999)return"cashed"; return p>=0.5?"-"+Math.round(p/(1-p)*100):"+"+Math.round((1-p)/p*100); }
 
 function hit(p){ return !!(p&&p._live&&p._live.st.td>0); }
+function isFinal(p){ return !!(p&&p.g&&p.g.final); }
+function missed(p){ return isFinal(p)&&!!p._live&&!hit(p); }
 
 function pctS(x){ return Math.round(x*100)+"%"; }
 function ord(n){ var s=["th","st","nd","rd"], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
@@ -1513,7 +1592,7 @@ function wxEffect(w){
   return {pass:pass,run:run,note:why.length?why.join(", ")+(w.retract?" (roof may close, half weight)":""):"no weather effect"};
 }
 
-var LIVEBOX={};
+var LIVEBOX={}, FINALBOX={}, NEWS=null, newsLoading=false;
 function normName(n){ return (""+n).toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,"").replace(/[^a-z]/g,""); }
 function liveBox(b,g){
   var per=b.period||g.period||0, m=/^(\d+):(\d\d)/.exec(b.clock||g.clock||""), clk=m?(+m[1])+(+m[2])/60:0;
@@ -1522,7 +1601,7 @@ function liveBox(b,g){
   return { period:per, clock:b.clock||g.clock||"", detail:b.detail||g.detail||"", score:b.score||{}, players:ps, left:Math.max(0,Math.min(1,left/60)) };
 }
 function liveFor(p,x){
-  if(!x||!x.day) return null; var k=gameKeyFor(p,x).split("|"), lb=LIVEBOX[k[1]+"|"+k[2]]; if(!lb) return null;
+  if(!x||!x.day) return null; var k=gameKeyFor(p,x).split("|"), lb=LIVEBOX[k[1]+"|"+k[2]]||FINALBOX[k[1]+"|"+k[2]]; if(!lb) return null;
   var st=lb.players[normName(p.name)+"|"+p.team]||lb.players["*"+normName(p.name)]||{car:0,ru:0,rec:0,ry:0,tgt:0,td:0,cmp:0,att:0,py:0,ptd:0,pint:0};
   return { st:st, left:lb.left, box:lb };
 }
@@ -1675,10 +1754,10 @@ function flag(p){
  let label=p.tag==='OUT'?'Out':p.tag==='D'?'Doubtful':p.x.ina?'Inactive last game':'Questionable';
  return `<span class="flag ${p.tag==='Q'?'':'out'}" title="${label}">${p.tag}</span>`;
 }
-function price(p){return hit(p)?'Scored':american(p._c.prob)}
-function prob(p){return hit(p)?p._c.preProb:p._c.prob}
+function price(p){return hit(p)?'Scored':missed(p)?'No TD':american(p._c.prob)}
+function prob(p){return hit(p)||isFinal(p)?p._c.preProb:p._c.prob}
 function percent(p){return (prob(p)*100).toFixed(1)+'%'}
-function shownPct(p){return (hit(p)?'✓ ':'')+percent(p)}
+function shownPct(p){return (hit(p)?'✓ ':missed(p)?'✗ ':'')+percent(p)}
 function tag(p){let m=p._c.defMult,v=m>=1.15?'Strong':m>=1.05?'Good':m>=.95?'Neutral':'Tough';return `<span class="tag ${v.toLowerCase()}" title="Matchup multiplier ×${m.toFixed(2)}">${v}</span>`}
 function fit(p){
  if(!p._c.sf)return '<span class="muted" title="No individual adjustment">—</span>';
@@ -1701,6 +1780,7 @@ function wx(k){let w=WX[k];if(!w||w.err)return '';
 function matchup(g){return `<span class="match">${logo(g.away)}${esc(g.away)}<span class="at">@</span>${logo(g.home)}${esc(g.home)}</span>`}
 function kickoff(g){return [shortDay(g.day),fmtKick(g.time)].filter(Boolean).join(' ')}
 function when(g){
+ if(g.final)return 'Final';
  if(g.live)return `<span class="liveText">${esc(g.box?qtrLabel(g.box):g.score.detail||'Live')}</span>`;
  return esc(kickoff(g));
 }
@@ -1711,7 +1791,7 @@ function ingest(data){
  for(let ps of POS){if(LIVE.avg[ps]){for(const k of ['vol','rz','form','defTd'])if(LIVE.avg[ps][k]>0)CFG.avg[ps][k]=LIVE.avg[ps][k];if(LIVE.base[ps]>0)CFG.base[ps]=LIVE.base[ps]}CSV[ps]=custom[ps]??LIVE[ps]??''}
  const lines=LIVE.def.trim().split(/\n+/).map(l=>{let a=l.split(','),d=SCH?.def[a[0]];if(!d)return l;a[4]=d.rz.toFixed(3);a[6]=d.blitz.toFixed(3);a[7]=d.light.toFixed(3);return a.join(',')});
  snapshot.def=lines.join('\n');
- WX=data.wx||{};SCORES={};LIVEBOX={};
+ WX=data.wx||{};SCORES={};LIVEBOX={};FINALBOX={};
  for(let g of data.scores||[])SCORES[g.away+'|'+g.home]=g;
  $('weekTag').textContent=weekLabel();
  document.title='NFL '+weekLabel()+' · Anytime TD Board';
@@ -1724,7 +1804,7 @@ function rebuild(){
  byGame=new Map();byId=new Map();allPlayers=[];
  for(const gm of LIVE.games){
   const id=gm.away+'|'+gm.home,score=SCORES[id],box=LIVEBOX[id];
-  const g={...gm,score,box,live:score?.state==='in',total:{},ps:[],ko:kickoffMs(gm.day,gm.time)||Infinity};
+  const g={...gm,score,box,live:score?.state==='in',total:{},ps:[],ko:kickoffMs(gm.day,gm.time)||Infinity};g.final=curGameStatus(g)==='final';
   byGame.set(g.k,g)
  }
  for(const ps of POS)for(let p of parsePlayers(CSV[ps],ps)){
@@ -1734,23 +1814,24 @@ function rebuild(){
   let g=byGame.get(gameKeyFor(p,x))||[...byGame.values()].find(g=>[g.away,g.home].includes(p.team)&&[g.away,g.home].includes(p.opp));
   if(!g){let k='|'+[p.team,p.opp].sort().join('|');g=byGame.get(k)||{k,home:k.split('|')[2],away:k.split('|')[1],day:'',time:'',total:{},ps:[],ko:Infinity};byGame.set(k,g)}
   p.g=g;p._c=compute(p,ps,x);
-  p._live=g.live?liveFor(p,x):null;
-  if(p._live){let c=p._c;c.preProb=c.prob;c.prob=hit(p)?1:1-Math.exp(-c.lam*p._live.left)}
+  p._live=g.live||g.final?liveFor(p,x):null;
+  if(g.final){let c=p._c;c.preProb=c.prob;if(p._live)c.prob=hit(p)?1:0}
+  else if(p._live){let c=p._c;c.preProb=c.prob;c.prob=hit(p)?1:1-Math.exp(-c.lam*p._live.left)}
   p.form=(x.last5||[]).reduce((s,l)=>s+l.rtd+l.utd,0);
   p.search=normalize([p.name,p.team,p.opp,team(p.team),team(p.opp),ps, p.team==='WAS'||p.opp==='WAS'?'WSH':''].join(' '));
   g.ps.push(p);g.total[p.team]=p.total;
-  if(curGameStatus(g)!=='final'){allPlayers.push(p);byId.set(p.key,p)}
+  allPlayers.push(p);byId.set(p.key,p)
  }
- const best=(a,b)=>b._c.prob-a._c.prob||prob(b)-prob(a)||a.name.localeCompare(b.name);
+ const best=(a,b)=>Number(isFinal(a))-Number(isFinal(b))||b._c.prob-a._c.prob||prob(b)-prob(a)||a.name.localeCompare(b.name);
  for(const g of byGame.values())g.ps.sort(best);
  allPlayers.sort(best);
- games=[...byGame.values()].filter(g=>curGameStatus(g)!=='final'&&g.ps.length).sort((a,b)=>Number(!!b.live)-Number(!!a.live)||a.ko-b.ko||(b.ps.find(p=>p.active)?._c.prob||0)-(a.ps.find(p=>p.active)?._c.prob||0));
+ games=[...byGame.values()].filter(g=>g.ps.length).sort((a,b)=>Number(!!a.final)-Number(!!b.final)||Number(!!b.live)-Number(!!a.live)||a.ko-b.ko||(b.ps.find(p=>p.active)?._c.prob||0)-(a.ps.find(p=>p.active)?._c.prob||0));
  if(!games.some(g=>g.k===gameFilter))gameFilter='';
  if(viewGame&&!byGame.has(viewGame)){viewGame='';gameData=null;history.replaceState(null,'',location.pathname+location.search)}
 }
 function drawSpot(){
- const featured=picksArt.filter(a=>{let p=byId.get(a[0]);return p?.active&&p.team===a[1]});
- const top=allPlayers.filter(p=>p.active&&!featured.some(a=>a[0]===p.key));
+ const featured=picksArt.filter(a=>{let p=byId.get(a[0]);return p?.active&&!isFinal(p)&&p.team===a[1]});
+ const top=allPlayers.filter(p=>p.active&&!isFinal(p)&&!featured.some(a=>a[0]===p.key));
  if(!featured.length)for(const p of top.slice(0,4))featured.push([p.key,p.team,'','#173759','#73cdff','50%']);
  spotList=featured;$('spot').scrollTop=0;
  if(!featured.length)return;
@@ -1768,7 +1849,7 @@ function drawSpot(){
 }
 function drawSlate(){
  $('slate').innerHTML=`<div class="slateTitle"><h2>${ico('calendar')}${weekLabel()} games</h2><button data-nav="games">View all (${games.length})</button></div>`+
- games.slice(0,4).map(g=>`<button class="gameLink" data-game="${esc(g.k)}" aria-label="${esc(team(g.away)+' at '+team(g.home))}, game details">${matchup(g)}${g.live?`<b>${g.score.as}–${g.score.hs}</b>`:wx(g.k)||'<span></span>'}<span class="gameTime">${when(g)}</span></button>`).join('');
+ games.filter(g=>!g.final).slice(0,4).map(g=>`<button class="gameLink" data-game="${esc(g.k)}" aria-label="${esc(team(g.away)+' at '+team(g.home))}, game details">${matchup(g)}${g.live?`<b>${g.score.as}–${g.score.hs}</b>`:wx(g.k)||'<span></span>'}<span class="gameTime">${when(g)}</span></button>`).join('');
 }
 function tableHead(){
  const sortCol=(key,label,cls)=>`<button class="${cls}" data-sort="${key}" aria-label="Sort by ${esc(label)}" aria-pressed="${sortKey===key}">${label}${sortKey===key?ico(asc?'up':'down'):''}</button>`;
@@ -1784,11 +1865,11 @@ function compactStat(p){
 }
 function playerRow(p,i){
  const g=p.g,opp=`${p.x.ha==='@'?'@':'vs'} ${esc(p.opp)}`;
- return `<div class="rankline playerRow" data-row="${esc(p.key)}">
+ return `<div class="rankline playerRow${isFinal(p)?' done':''}" data-row="${esc(p.key)}">
  <div class="rank">${i+1}</div>
- <button class="person" data-player="${esc(p.key)}" aria-label="${esc(p.name)}, ${shownPct(p)}${hit(p)?' pregame. Scored':''}. Open player details">
+ <button class="person" data-player="${esc(p.key)}" aria-label="${esc(p.name)}, ${shownPct(p)}${hit(p)?' pregame. Scored':missed(p)?' pregame. No touchdown':''}. Open player details">
  ${avatar(p)}<span class="ident"><span class="pname"><span>${esc(p.name)}</span>${flag(p)}</span>
- <span class="bymeta">${esc(p.team)} <span class="sep">·</span> ${p.pos.toUpperCase()}<span class="mobOpp">${opp}</span>${g.live?'<span class="liveText">'+esc(g.box?qtrLabel(g.box):'Live')+'</span>':''}</span>${compactStat(p)}</span></button>
+ <span class="bymeta">${esc(p.team)} <span class="sep">·</span> ${p.pos.toUpperCase()}<span class="mobOpp">${opp}</span>${g.live?'<span class="liveText">'+esc(g.box?qtrLabel(g.box):'Live')+'</span>':g.final?'<span class="finalText">Final</span>':''}</span>${compactStat(p)}</span></button>
  <div class="op" title="${esc(team(p.opp)+' · '+kickoff(g)+' ET')}"><span class="versus">${p.x.ha==='@'?'@':'vs'}</span>${logo(p.opp)}${esc(p.opp)}</div>
  <div class="form">${streak(p)}</div><div class="fit matchup">${tag(p)}</div><div class="fit scheme">${fit(p)}</div>
  <div class="num">${price(p)}</div>
@@ -1801,7 +1882,7 @@ function filtered(){
 }
 function sortPlayers(list){
  let v=p=>({prob:p._c.prob,matchup:p._c.defMult,scheme:p._c.schMult,form:p.form,kick:p.g.ko,odds:1/(p._c.prob||1e-6)})[sortKey];
- return list.sort((a,b)=>(asc?1:-1)*(sortKey==='name'?a.name.localeCompare(b.name):v(a)-v(b))||b._c.prob-a._c.prob||prob(b)-prob(a));
+ return list.sort((a,b)=>Number(isFinal(a))-Number(isFinal(b))||(asc?1:-1)*(sortKey==='name'?a.name.localeCompare(b.name):v(a)-v(b))||b._c.prob-a._c.prob||prob(b)-prob(a));
 }
 function emptyState(){
  let h='No matching players',t='Try a different name, team, or position.',action='<button class="primary" data-clear>Clear filters</button>';
@@ -1836,8 +1917,12 @@ function render(){
  updateWatch();
  $('footInfo').textContent=`NFL ${LIVE.meta.season} · ${weekLabel()} · All times Eastern`;
  if(viewGame){drawGame();return}
- $('boardTitle').textContent=tab==='games'?weekLabel()+' games':tab==='saved'?'My watchlist':'Anytime TD rankings';
- $('overview').hidden=tab!=='board'||!allPlayers.some(p=>p.active);
+ $('boardTitle').textContent=tab==='games'?weekLabel()+' games':tab==='saved'?'My watchlist':tab==='weeks'?'Past weeks':'Anytime TD rankings';
+ drawRecap();
+ for(const id of ['chips','activeToggle','matchbox','sortbox','fold','resultCount'])$(id).closest('.controls,.titleBox')&&($(id).style.display=tab==='weeks'?'none':'');
+ $('q').closest('.search').style.display=tab==='weeks'?'none':'';
+ if(tab==='weeks'){$('overview').hidden=true;drawWeeks();return}
+ $('overview').hidden=tab!=='board'||!allPlayers.some(p=>p.active&&!isFinal(p));
  if(!$('overview').hidden){drawSpot();drawSlate()}
  const opts=`<option value="">All games</option>`+games.map(g=>`<option value="${esc(g.k)}">${esc(g.away+' @ '+g.home)}</option>`).join('');
  if($('gameFilter').innerHTML!==opts)$('gameFilter').innerHTML=opts;
@@ -1851,7 +1936,7 @@ function render(){
 let gameData=null,gameError='',gameLoading=false,modal='',personKey='',detailTab='overview',modalFocus=null;
 let visibleGames=[],isOpenGame={},cash='https://sportsbook.fanduel.com/navigation/nfl';
 function tile(p){
- return `<article class="tile"><button class="pick" data-player="${esc(p.key)}">${avatar(p)}<span class="tName">${esc(p.name)}</span><span class="bymeta">${esc(p.team)} · ${p.pos.toUpperCase()} ${flag(p)}</span><span class="pct">${shownPct(p)}</span><span class="tPrice">${hit(p)?'Pregame':price(p)+' fair'}</span><span class="hint">${esc(shortProj(p))}</span></button>${star(p)}</article>`;
+ return `<article class="tile"><button class="pick" data-player="${esc(p.key)}">${avatar(p)}<span class="tName">${esc(p.name)}</span><span class="bymeta">${esc(p.team)} · ${p.pos.toUpperCase()} ${flag(p)}</span><span class="pct">${shownPct(p)}</span><span class="tPrice">${hit(p)?'Pregame · Scored':missed(p)?'Pregame · No TD':isFinal(p)?'Pregame':price(p)+' fair'}</span><span class="hint">${esc(shortProj(p))}</span></button>${star(p)}</article>`;
 }
 function rail(ps,k){return `<div class="rail" data-rail="${esc(k)}">${ps.map(tile).join('')}</div>`}
 function preserveRails(container,html){
@@ -1864,21 +1949,77 @@ function preserveRails(container,html){
 function drawGames(players){
  const have=new Set(players);
  visibleGames=games.map(g=>({...g,ps:g.ps.filter(p=>have.has(p))})).filter(g=>g.ps.length);
- let first=visibleGames.find(g=>!g.live),last='',out='';isOpenGame={};
+ let first=visibleGames.find(g=>!g.live&&!g.final),last='',out='';isOpenGame={};
  for(const g of visibleGames){
-  let k=esc(g.k),isOpen=!!query.trim()||!(Object.hasOwn(folds.keys,g.k)?folds.keys[g.k]:(folds.def??!(g.live||g===first)));
+  let k=esc(g.k),isOpen=!!query.trim()||!(Object.hasOwn(folds.keys,g.k)?folds.keys[g.k]:(g.final?true:folds.def??!(g.live||g===first)));
   isOpenGame[g.k]=isOpen;
-  let group=g.live?'Live games':fmtDay(g.day)+(g.time?' · '+fmtKick(g.time)+' ET':'');
+  let group=g.final?'Final':g.live?'Live games':fmtDay(g.day)+(g.time?' · '+fmtKick(g.time)+' ET':'');
   if(group!==last){out+=`<h2 class="groupTitle">${esc(group)}</h2>`;last=group}
   let p=g.ps[0];
-  out+=`<article class="matchCard ${g.live?'inPlay':''}">
+  out+=`<article class="matchCard ${g.live?'inPlay':g.final?'doneGame':''}">
   <div class="matchHead"><button class="flex headGame" data-foldkey="${k}" aria-expanded="${isOpen}" ${query.trim()?'disabled':''}>
-  ${ico(isOpen?'up':'down')}<span>${matchup(g)}<span class="meta">${g.live?`${g.score.as} – ${g.score.hs} · ${when(g)}`:wx(g.k)} ${esc(g.stadium||'')}</span></span></button>
-  <div class="matchBest">${esc(p.name)} <b>${shownPct(p)}</b></div>
+  ${ico(isOpen?'up':'down')}<span>${matchup(g)}<span class="meta">${g.live||g.final?`${g.score.as} – ${g.score.hs} · ${when(g)}`:wx(g.k)} ${esc(g.stadium||'')}</span></span></button>
+  <div class="matchBest">${g.final?(n=>n?n+' TD scorer'+(n>1?'s':''):'No TDs on the board')(g.ps.filter(hit).length):esc(p.name)+' <b>'+shownPct(p)+'</b>'}</div>
   <button class="secondary" data-game="${k}">Game details</button></div>${isOpen?rail(g.ps,g.k):''}</article>`;
  }
  $('fold').textContent=Object.values(isOpenGame).some(Boolean)?'Collapse all':'Expand all';
  preserveRails($('list'),out)
+}
+// Past weeks, the Tuesday recap and injury news
+function etWeekday(){return new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short'}).format(new Date())}
+function recapDay(){return etWeekday()==='Tue'||/[?&]recap\b/.test(location.search)}
+function archiveWeeks(){let a=LIVE.archive||{};return Object.keys(a).map(Number).filter(w=>a[w]?.games?.length).sort((x,y)=>y-x)}
+function lastFullWeek(){let a=LIVE.archive||{},cur=LIVE.slateWeek||LIVE.meta.week;return archiveWeeks().find(w=>w<cur)||0}
+function personLine(o,stat){return `<div class="perf">${logo(o.t)}<span><b>${esc(o.n)}</b><small>${esc(o.t)} · ${esc(o.p)} vs ${esc(o.o)}</small></span><span class="perfStat">${stat}</span></div>`}
+const passLine=o=>`${o.py} yds · ${o.ptd} TD`,rushLine=o=>`${o.ru} yds${o.car?' · '+o.car+' car':''}`,recvLine=o=>`${o.ry} yds · ${o.rec} rec`;
+function tdLine(o){return `${o.td} TD${o.td>1?'s':''}<small>${o.p==='QB'?o.py+' pass · '+o.ru+' rush yds':o.p==='RB'?o.ru+' rush · '+o.ry+' rec yds':o.rec+' rec · '+o.ry+' yds'}</small>`}
+function leaders(W,n){
+ return `<div class="leadGrid">
+ <div class="panel lead"><h3>${ico('bolt')}Multi-TD games</h3>${(W.tds.filter(o=>o.td>1).slice(0,n).map(o=>personLine(o,tdLine(o))).join(''))||'<p class="hint">No player scored twice.</p>'}</div>
+ <div class="panel lead"><h3>${ico('rank')}Passing</h3>${W.pass.slice(0,n).map(o=>personLine(o,passLine(o))).join('')}</div>
+ <div class="panel lead"><h3>${ico('rank')}Rushing</h3>${W.rush.slice(0,n).map(o=>personLine(o,rushLine(o))).join('')}</div>
+ <div class="panel lead"><h3>${ico('rank')}Receiving</h3>${W.recv.slice(0,n).map(o=>personLine(o,recvLine(o))).join('')}</div></div>`;
+}
+function weekScores(W){
+ return `<div class="weekScores">${W.games.map(g=>{let aw=+g.as>+g.hs,hw=+g.hs>+g.as;return `<div class="panel wscore"><span class="${aw?'win':''}">${logo(g.away)}${esc(g.away)} <b>${esc(g.as)}</b></span><span class="${hw?'win':''}">${logo(g.home)}${esc(g.home)} <b>${esc(g.hs)}</b></span><small>${esc(shortDay(g.day))}</small></div>`}).join('')}</div>`;
+}
+function weekTds(W){
+ if(!W.tds.length)return '<p class="hint">No touchdowns recorded yet.</p>';
+ return `<div class="gt"><table><thead><tr><th>Anytime TD scorers (${W.tds.length})</th><th>Team</th><th>Pos</th><th>TD</th><th>Yards</th></tr></thead><tbody>${W.tds.map(o=>`<tr><td>${esc(o.n)}</td><td>${esc(o.t)} vs ${esc(o.o)}</td><td>${esc(o.p)}</td><td class="td">${o.td}</td><td>${o.p==='QB'?o.py+' pass / '+o.ru+' rush':o.p==='RB'?o.ru+' rush / '+o.ry+' rec':o.ry+' rec'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+const INJ=/injur|\bout\b|\bIR\b|torn|tear|ACL|MCL|hamstring|ankle|knee|concussion|shoulder|groin|calf|foot|back|surgery|sidelined|questionable|doubtful|week-to-week|season-ending|return|activated|MRI|sprain|fracture|status/i;
+function newsList(n){
+ if(!NEWS){fetchNews();return `<p class="hint">${newsLoading?'Loading injury news…':'Injury news unavailable right now.'}</p>`}
+ let all=NEWS.filter(a=>a.type!=='Media'),sch=a=>/schefter/i.test(a.by);
+ let inj=all.filter(a=>INJ.test(a.h+' '+a.d));
+ let pick=[...inj.filter(sch),...inj.filter(a=>!sch(a))].slice(0,n);
+ if(pick.length<3)pick=[...pick,...all.filter(a=>sch(a)&&!pick.includes(a))].slice(0,n);
+ if(!pick.length)return '<p class="hint">No injury news in the feed right now.</p>';
+ const okUrl=u=>{try{let x=new URL(u);return x.protocol==='https:'&&/(^|\.)espn\.com$/.test(x.hostname)}catch{return false}};
+ return pick.map(a=>(a.url=okUrl(a.url)?a.url:'',a)).map(a=>`<article class="newsItem">${sch(a)?'<span class="flag scored">Schefter</span>':''}<h4>${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.h)}</a>`:esc(a.h)}</h4>${a.d?`<p>${esc(a.d)}</p>`:''}<small>${esc([a.by,a.at?stamp(a.at):''].filter(Boolean).join(' · '))}</small></article>`).join('');
+}
+async function fetchNews(){
+ if(newsLoading||NEWS)return;newsLoading=true;
+ try{let d=await jsonFeed('news');NEWS=Array.isArray(d.items)?d.items:[]}catch{NEWS=null}
+ finally{newsLoading=false;if(NEWS){if(tab==='weeks'&&!viewGame)drawWeeks();drawRecap()}}
+}
+function drawRecap(){
+ const el=$('recap');if(!el)return;
+ let w=lastFullWeek(),W=w&&LIVE.archive[w];
+ if(viewGame||tab!=='board'||!recapDay()||!W){el.hidden=true;el.innerHTML='';return}
+ el.hidden=false;
+ el.innerHTML=`<div class="recapHead"><div class="eyebrow">${ico('bolt')} Tuesday recap</div><h2>Week ${w} top performers</h2><p class="hint">${W.tds.length} players scored a touchdown across ${W.games.length} games. <button class="linkBtn" data-nav="weeks">All past weeks</button></p></div>
+ ${leaders(W,3)}<h3 class="groupTitle">Injury updates</h3><div class="panel news">${newsList(6)}</div><p class="hint">News from ESPN's NFL feed, with Adam Schefter's reports first.</p>`;
+}
+function drawWeeks(){
+ const ws=archiveWeeks();
+ if(!ws.length){$('list').innerHTML=`<div class="panel empty">${ico('calendar')}<h2>Loading past weeks</h2><p>The season data is still loading. This fills in once the model update finishes.</p></div>`;return}
+ let open=$('list').querySelectorAll('details[open]').length?new Set(Array.from($('list').querySelectorAll('details[open]'),d=>d.dataset.week)):new Set([String(ws[0])]);
+ let html=`<h2 class="groupTitle">Injury updates</h2><div class="panel news">${newsList(5)}</div><p class="hint">News from ESPN's NFL feed, with Adam Schefter's reports first. Past weeks show final scores, every anytime TD scorer and the week's top games.</p>`;
+ for(const w of ws){let W=LIVE.archive[w],cur=w===(LIVE.slateWeek||LIVE.meta.week);
+  html+=`<details class="panel weekBox" data-week="${w}" ${open.has(String(w))?'open':''}><summary><b>Week ${w}${cur?' · in progress':''}</b><span class="muted">${W.games.length} games · ${W.tds.length} TD scorers</span>${ico('down')}</summary>
+  ${weekScores(W)}${leaders(W,5)}${weekTds(W)}</details>`}
+ $('list').innerHTML=html;
 }
 function gameStats(d){
  const away=d.teams.find(t=>t.side==='away'),home=d.teams.find(t=>t.side==='home');
@@ -1910,7 +2051,7 @@ function drawGame(){
  let html=`<div class="gIntro"><button class="linkBtn" data-back>${ico('left')}${title}</button><h1>${weekLabel()} · ${esc(g.away)} @ ${esc(g.home)}</h1></div>
  <section class="scoreCard"><div class="matchStatus ${live?'liveText':''}">${esc(whenText)}</div><div class="gameScore">${club(g.away,0)}<strong>${hasScore?esc(scores[0]??'–')+' – '+esc(scores[1]??'–'):'@'}</strong>${club(g.home,1)}</div>
  <div class="matchStatus">${esc(g.stadium)} ${wx(g.k)}</div></section>
- ${ps.length&&curGameStatus(g)!=='final'?`<div class="gTools"><h2>Anytime TD projections</h2><span class="muted">${ps.length} players</span></div>${rail(ps,g.k)}`:''}
+ ${ps.length?`<div class="gTools"><h2>${g.final?'Anytime TD results':'Anytime TD projections'}</h2><span class="muted">${ps.length} players</span></div>${rail(ps,g.k)}`:''}
  ${gameError?`<p class="hint">${esc(gameError)} <button class="linkBtn" data-retrygame>Retry</button></p>`:gameLoading&&!d?'<p class="hint">Checking for game stats…</p>':''}
  ${d?gameStats(d):''}
  <div class="gameEnd"><p class="hint">${!hasScore?'Scoring plays and the box score appear after kickoff.':'Game data from ESPN.'}</p><a href="${cash}" target="_blank" rel="noopener noreferrer">NFL on FanDuel</a></div>`;
@@ -2178,7 +2319,7 @@ document.addEventListener('click',e=>{
 
 
 // Prefer the newest complete board. Score updates run independently of season downloads.
-const cacheKey='tdBoardCacheV2', seedData=JSON.parse($('board-data').textContent), maxAge=3*60*60*1000;
+const cacheKey='tdBoardCacheV3', seedData=JSON.parse($('board-data').textContent), maxAge=3*60*60*1000;
 let pendingBuild=false,buildStep='',syncAt=0,scoreFetching=false,scoreTimer=0,gameTimer=0,failedFeed='',lastTry=0,latestScoresError=false,lastWeather=0,staleBoxes=false;
 function stamp(d){return new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET'}
 function dayET(d=Date.now()){
@@ -2249,6 +2390,8 @@ async function refreshScores(manual=false){
   const now={},boxes={};let missing=false;
   for(const g of d.games)now[g.away+'|'+g.home]=g;
   const inPlay=d.games.filter(g=>g.state==='in'&&g.id);
+  const ended=d.games.filter(g=>g.state==='post'&&g.id&&!FINALBOX[g.away+'|'+g.home]);
+  await Promise.all(ended.map(async g=>{try{let b=await jsonFeed('live?event='+encodeURIComponent(g.id));let lb=liveBox(b,g);lb.left=0;FINALBOX[g.away+'|'+g.home]=lb}catch{}}));
   live=inPlay.length>0;
   await Promise.all(inPlay.map(async g=>{
    let key=g.away+'|'+g.home;

@@ -207,6 +207,27 @@ async function serveGame(request, ctx) {
   return res;
 }
 
+// /api/news -> latest NFL news from ESPN's free public feed (where Adam Schefter publishes), trimmed to
+// headline, summary, byline, time and the article's espn.com link. Cached 15 min.
+async function serveNews(request, ctx) {
+  const u = new URL(request.url);
+  const cache = caches.default;
+  const key = new Request(u.origin + "/__news-cache/nfl");
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const up = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=60", { headers: { "accept": "application/json" } });
+  if (!up.ok) return json({ ok: false, error: "news upstream " + up.status }, 502);
+  const d = await up.json();
+  const S = (x, n) => String(x == null ? "" : x).slice(0, n || 200);
+  const safe = h => { try { const x = new URL(h); return x.protocol === "https:" && /(^|\.)espn\.com$/.test(x.hostname) ? x.href : ""; } catch (e) { return ""; } };
+  const items = (d.articles || []).map(a => ({ h: S(a.headline, 160), d: S(a.description, 300), by: S(a.byline, 60),
+    at: S(a.published, 30), type: S(a.type, 20), url: safe((((a.links || {}).web) || {}).href || "") })).filter(a => a.h);
+  const res = new Response(JSON.stringify({ ok: true, items }), { headers: { "content-type": "application/json",
+    "cache-control": "public, max-age=900", "access-control-allow-origin": "*", "x-data-fetched": new Date().toISOString() } });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
@@ -221,6 +242,10 @@ export default {
     if (path === "/api/game") {
       try { return await serveGame(request, ctx); }
       catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
+    }
+    if (path === "/api/news") {
+      try { return await serveNews(request, ctx); }
+      catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }
     }
     if (path === "/api/live") {
       try { return await serveLive(request, ctx); }
