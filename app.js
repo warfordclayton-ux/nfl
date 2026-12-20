@@ -558,7 +558,7 @@ function renderGame(){
       sideBox.cats.forEach(function(c){ if(!c.rows.length) return;
         h+= BOX_MAIN[c.name] ? '<div class="bxc">'+boxTable(c)+'</div>' : '<details class="bxc more2"><summary>'+esc(c.title)+'</summary>'+boxTable(c)+'</details>'; });
     } else if(state==="pre"||!state) h+='<div class="empty">The box score starts at kickoff.</div>';
-    if(d.tstats&&d.tstats.length===2&&d.tstats[0].stats.length){
+    if(state!=="pre"&&d.tstats&&d.tstats.length===2&&d.tstats[0].stats.length){
       var a=d.tstats[0], b=d.tstats[1];
       h+='<details class="bxc more2"><summary>Team stats</summary><div class="gt bx ts"><table><tr><th></th><th>'+esc(a.team)+'</th><th>'+esc(b.team)+'</th></tr>'
         +a.stats.map(function(x,i){ return '<tr><td>'+esc(x.label)+'</td><td>'+esc(x.value)+'</td><td>'+esc((b.stats[i]||{}).value||'')+'</td></tr>'; }).join("")+'</table></div></details>';
