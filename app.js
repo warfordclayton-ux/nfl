@@ -549,6 +549,7 @@ function renderGame(){
     +'<div class="sbt r"><div class="sba">'+esc(home.abbr)+'</div><div class="sbr">'+esc(home.record||(tot[home.abbr]?'Total '+tot[home.abbr]:''))+'</div></div></div>'
     +(showScore?'<div class="gt ls"><table><tr><th></th>'+qh.map(function(q){ return '<th>'+q+'</th>'; }).join("")+'<th>T</th></tr>'+line(away)+line(home)+'</table></div>':'')
     +'<div class="hw">'+wxChip(WX[k])+(tot[g.away]&&tot[g.home]?'<span>Vegas '+esc(g.away)+' '+tot[g.away]+' · '+esc(g.home)+' '+tot[g.home]+'</span>':'')+'</div></section>';
+  h+='<div class="fdw">'+fdLink('Anytime TD bets for '+g.away+' @ '+g.home+' on FanDuel','Opens FanDuel. Pick this game, then the touchdown scorer tab.')+'</div>';
   if(ps.length) h+='<div class="sec"><span>TD picks</span><small>tap a player for details</small></div><div class="rail gp">'+ps.map(function(p,i){ return pcard(p,i,info); }).join("")+'<span class="rail-end"></span></div>';
   if(GAME.loading&&!d) h+='<div class="empty">Loading the box score…</div>';
   else if(GAME.err&&!d) h+='<div class="empty">'+esc(GAME.err)+'</div>';
@@ -586,6 +587,10 @@ function renderGame(){
   window.addEventListener("hashchange",route);
 })();
 
+// FanDuel link-out: opens FanDuel's NFL page (the app opens instead if it's installed); the bet is placed there by the user
+var FD_URL="https://sportsbook.fanduel.com/navigation/nfl";
+function fdLink(label,hint){ return '<a class="fdl" href="'+FD_URL+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' <span aria-hidden="true">↗</span></a>'+(hint?'<div class="fdh">'+esc(hint)+'</div>':''); }
+
 // player sheet: slides up from the bottom with the full details
 var sheetKey=null, lastFocus=null;
 function sheetHtml(p){
@@ -593,6 +598,7 @@ function sheetHtml(p){
   return '<div class="shd">'+avatar(p,x,200)+'<div class="mid"><div class="nm"><span class="nmt">'+esc(p.name)+'</span>'+flagOf(p)+'</div>'
     +'<div class="sub">'+p.pos.toUpperCase()+' · '+esc(p.team)+' '+(x.ha||"vs")+' '+esc(p.opp)+(x.day?' · '+fmtDay(x.day):'')+'</div>'+projLine(p,x)+'</div>'
     +'<div class="pr'+(hit(p)?' hitpr':'')+'"><div class="pv" style="color:'+pctCol(p)+'">'+pctTxt(p)+'</div><div class="po">'+oddsTxt(p)+'</div></div></div>'
+    +'<div class="fdw">'+fdLink('Bet '+p.name+' anytime TD on FanDuel','Opens FanDuel. Pick '+(x.ha==="@"?p.team+' @ '+p.opp:p.opp+' @ '+p.team)+', then the touchdown scorer tab.')+'</div>'
     +'<div class="sdd">'+dropdown(p,c,x)+'</div>';
 }
 function findCur(k){ return CUR.filter(function(x){ return x.pos+"|"+x.name+"|"+x.team===k; })[0]; }
