@@ -313,6 +313,98 @@
   .gcard.shut .ghead .tp{display:block;margin-top:2px}
   .gcard.shut .ghead .best{font-size:17px;padding:5px 7px}
   .gcard.shut .gtag{display:none}
+  /* ===== streaming-app look: frosted bar, featured banner, swipe rows, slide-up sheet ===== */
+  .top{background:rgba(5,8,15,.58);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+    border-bottom:1px solid rgba(255,255,255,.07);box-shadow:none}
+  :root[data-theme="light"] .top{background:rgba(242,245,251,.66);border-bottom-color:rgba(10,20,38,.08)}
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ .top{background:var(--topBg)} }
+  h1{border-bottom:0;padding-bottom:0;box-shadow:none;font-size:28px}
+
+  .hero{position:relative;overflow:hidden;border-radius:20px;margin:6px 0 22px;padding:16px 16px 14px;
+    background:radial-gradient(130% 120% at 0% 0%,rgba(56,182,255,.38),transparent 55%),
+      radial-gradient(120% 120% at 100% 100%,rgba(99,102,241,.40),transparent 60%),linear-gradient(160deg,#0d1a33,#070c18);
+    border:1px solid rgba(56,182,255,.28);box-shadow:0 18px 40px -22px rgba(56,182,255,.55)}
+  .hero.live{border:1.5px solid var(--silver);box-shadow:0 0 22px -6px var(--silverGlow),0 18px 40px -22px rgba(56,182,255,.5)}
+  :root[data-theme="light"] .hero{background:radial-gradient(130% 120% at 0% 0%,rgba(11,116,209,.22),transparent 55%),
+      radial-gradient(120% 120% at 100% 100%,rgba(79,70,229,.20),transparent 60%),linear-gradient(160deg,#ffffff,#e8f0fb);border-color:rgba(11,116,209,.25)}
+  .hlab{display:flex;align-items:center;gap:10px;font:700 10.5px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase}
+  .hlive{color:#ff6b78;display:inline-flex;align-items:center}
+  .hlive .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4d5e;margin-right:7px;box-shadow:0 0 8px #ff4d5e;animation:pulse 1.4s ease-in-out infinite}
+  .hnext{color:var(--accent)}
+  .hq{color:var(--mut);letter-spacing:.1em}
+  .hm{font:700 40px/1 var(--head);letter-spacing:.05em;text-transform:uppercase;margin:12px 0 2px;cursor:pointer;color:var(--txt)}
+  .hm i{font:600 14px/1 var(--mono);font-style:normal;color:var(--mut);vertical-align:8px;margin:0 2px}
+  .hs{font:700 17px/1.2 var(--mono);letter-spacing:.04em;color:var(--txt);margin-top:4px}
+  .hw{display:flex;align-items:center;gap:10px;margin:10px 0 10px;font:700 10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+  .hw span:last-child{margin-left:auto}
+  .hps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .hp{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px 9px;border-radius:14px;cursor:pointer;color:var(--txt);
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    -webkit-tap-highlight-color:transparent;transition:transform .12s}
+  :root[data-theme="light"] .hp{background:rgba(255,255,255,.7);border-color:rgba(10,20,38,.08)}
+  .hp:active{transform:scale(.97)}
+  .hp .av{width:52px;height:52px}
+  .hpn{font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hpp{font:700 20px/1 var(--head)}
+
+  .gcard{margin:0 0 18px}
+  .gcard.live{padding:4px 0 12px}
+  .gcard.live .ghead{padding-left:12px;padding-right:12px}
+  .ghead{border-bottom:0;margin-bottom:4px;padding:6px 2px 4px}
+  .ghead .best{display:none}
+  .gcard.shut .ghead .best{display:block}
+  .gtag{color:var(--mut);letter-spacing:.1em}
+  .gcard.shut .rail{display:none}
+
+  .rail{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+    scroll-snap-type:x mandatory;scroll-padding-left:14px;padding:6px 14px 10px;margin:0 -14px;scrollbar-width:none;touch-action:pan-x pan-y}
+  .rail::-webkit-scrollbar{display:none}
+  .gcard.live .rail{margin:0;padding-left:12px;padding-right:12px;scroll-padding-left:12px}
+  .rail-end{flex:0 0 4px}
+  .pcard{flex:0 0 136px;scroll-snap-align:start;position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;
+    gap:3px;padding:14px 8px 11px;border-radius:16px;cursor:pointer;color:var(--txt);font:inherit;
+    background:linear-gradient(180deg,var(--surface2),var(--surface));border:1px solid var(--line);
+    -webkit-tap-highlight-color:transparent;transition:transform .12s,border-color .15s;transform:translateZ(0)}
+  .pcard:active{transform:scale(.97)}
+  .pcard.hot{border-color:rgba(56,182,255,.45);background:linear-gradient(180deg,rgba(56,182,255,.16),var(--surface) 70%)}
+  :root[data-theme="light"] .pcard.hot{border-color:rgba(11,116,209,.4)}
+  .pcard.scored{border-color:rgba(255,215,0,.55)}
+  .pcard .rk{position:absolute;top:8px;left:10px;font:700 13px/1 var(--mono);color:var(--dim)}
+  .pcard.hot .rk{color:var(--accent)}
+  .pcard .av{width:64px;height:64px;margin-bottom:5px}
+  .pcard.hot .av{border-color:var(--accent);box-shadow:0 0 0 2px var(--bg),0 0 12px -3px var(--glow)}
+  .cn{font:600 13.5px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;width:100%;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:32px}
+  .cm{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font:600 10px/1 var(--mono);letter-spacing:.08em;color:var(--mut)}
+  .cm .ps{font-size:9px;padding:3px 5px}
+  .fl-s{background:rgba(255,215,0,.14);color:#ffd84d}
+  :root[data-theme="light"] .fl-s{color:#9a6b00;background:rgba(154,107,0,.12)}
+  .cp{font:700 30px/1 var(--head);margin-top:6px;letter-spacing:.02em}
+  .co{font:600 10.5px/1 var(--mono);color:var(--mut)}
+  .cpj,.cpl{font:500 10.5px/1.3 var(--mono);color:var(--mut);margin-top:5px}
+  .cpl{color:var(--silver)} .cpl b{color:var(--txt)}
+
+  /* sheet */
+  .sheet{position:fixed;inset:0;z-index:50}
+  .sheet[hidden]{display:none}
+  .sbk{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;transition:opacity .25s;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .spanel{position:absolute;left:0;right:0;bottom:0;max-width:760px;margin:0 auto;max-height:88vh;max-height:88dvh;display:flex;flex-direction:column;
+    background:var(--bg);border:1px solid var(--line2);border-bottom:0;border-radius:22px 22px 0 0;
+    transform:translateY(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1);box-shadow:0 -12px 40px -12px rgba(0,0,0,.6)}
+  .sheet.on .sbk{opacity:1} .sheet.on .spanel{transform:translateY(0)}
+  .sgrab{display:flex;justify-content:center;padding:8px 0 2px;flex:none}
+  .sgrab i{width:40px;height:5px;border-radius:3px;background:var(--line2)}
+  .sx{position:absolute;top:10px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line2);background:var(--surface2);
+    color:var(--txt);font:600 18px/1 sans-serif;cursor:pointer;z-index:2}
+  .sbody{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 14px calc(18px + env(safe-area-inset-bottom))}
+  .shd{display:flex;align-items:center;gap:12px;padding:6px 44px 12px 0;border-bottom:1px solid var(--line)}
+  .shd .av{width:60px;height:60px}
+  .shd .mid{flex:1;min-width:0}
+  .shd .nm{font-size:18px}
+  .sdd{padding-top:4px}
+  html.sheet-open,html.sheet-open body{overflow:hidden}
+  @media (prefers-reduced-motion:reduce){ .spanel,.sbk,.pcard,.hp{transition:none} }
+  @media (max-width:420px){ .hm{font-size:34px} .pcard{flex-basis:128px} }
 </style>
 </head>
 <body>
@@ -352,6 +444,9 @@
   </div>
 
   <div id="list"></div>
+  <div class="sheet" id="sheet" hidden><div class="sbk"></div>
+    <div class="spanel" role="dialog" aria-modal="true" aria-label="Player details"><div class="sgrab"><i></i></div>
+      <button class="sx" type="button" aria-label="Close">×</button><div class="sbody"></div></div></div>
 
   <div id="toolsBox" hidden>
   <div class="sec"><span>⚙ Model settings and data</span><small>tap ⚙ at the top to hide</small></div>
@@ -406,8 +501,8 @@
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261220d"></script>
-<script src="/scheme.js?v=20261220d"></script>
-<script src="/app.js?v=20261220d"></script>
+<script src="/build.js?v=20261220e"></script>
+<script src="/scheme.js?v=20261220e"></script>
+<script src="/app.js?v=20261220e"></script>
 </body>
 </html>
