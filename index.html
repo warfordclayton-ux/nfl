@@ -1987,7 +1987,7 @@ function weekTds(W){
  if(!W.tds.length)return '<p class="hint">No touchdowns recorded yet.</p>';
  return `<div class="gt"><table><thead><tr><th>Anytime TD scorers (${W.tds.length})</th><th>Team</th><th>Pos</th><th>TD</th><th>Yards</th></tr></thead><tbody>${W.tds.map(o=>`<tr><td>${esc(o.n)}</td><td>${esc(o.t)} vs ${esc(o.o)}</td><td>${esc(o.p)}</td><td class="td">${o.td}</td><td>${o.p==='QB'?o.py+' pass / '+o.ru+' rush':o.p==='RB'?o.ru+' rush / '+o.ry+' rec':o.ry+' rec'}</td></tr>`).join('')}</tbody></table></div>`;
 }
-const INJ=/injur|\bout\b|\bIR\b|torn|tear|ACL|MCL|hamstring|ankle|knee|concussion|shoulder|groin|calf|foot|back|surgery|sidelined|questionable|doubtful|week-to-week|season-ending|return|activated|MRI|sprain|fracture|status/i;
+const INJ=/injur|ruled out|\bIR\b|torn|\btear\b|\bACL\b|\bMCL\b|hamstring|ankle|knee|concussion|shoulder|groin|calf|foot|\(back\)|surgery|sidelined|questionable|doubtful|week-to-week|season-ending|\bMRI\b|sprain|fracture|downgrade/i;
 function newsList(n){
  if(!NEWS){fetchNews();return `<p class="hint">${newsLoading?'Loading injury news…':'Injury news unavailable right now.'}</p>`}
  let all=NEWS.filter(a=>a.type!=='Media'),sch=a=>/schefter/i.test(a.by);
