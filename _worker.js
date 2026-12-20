@@ -243,6 +243,7 @@ export default {
       try { return await serveGame(request, ctx); }
       catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
     }
+    if (path.startsWith("/td-plus/")) return json({ ok: false, error: "optional server not set up" }, 404);
     if (path === "/api/news") {
       try { return await serveNews(request, ctx); }
       catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }

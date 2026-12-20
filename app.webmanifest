@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "name": "NFL Anytime TD Board",
+  "short_name": "TD Board",
+  "background_color": "#090e16",
+  "theme_color": "#0d131e",
+  "icons": [
+    {"src": "./app-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "./app-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable"}
+  ],
+  "shortcuts": [{"name":"Live tracker","url":"./#tracker"}]
+}
