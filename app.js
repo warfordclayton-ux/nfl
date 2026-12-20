@@ -478,7 +478,7 @@ function gamesView(list,info,q){
     var top=g.ps[0], gk=g.k;
     var tt=[g.away,g.home].map(function(t){ return g.tot[t]?t+' '+g.tot[t]:''; }).filter(Boolean).join(' · ');
     var sc=g.lb? g.away+' '+(g.lb.score[g.away]||0)+' · '+g.home+' '+(g.lb.score[g.home]||0)+' · '+qtrLabel(g.lb) : '';
-    html+='<div class="gcard'+(g.past?' live':'')+(!q&&isShut(gk)?' shut':'')+'" data-g="'+esc(gk)+'"><div class="ghead" data-g="'+esc(gk)+'" role="button" aria-label="Shrink or expand this game"><div class="mid"><div class="nm">'+esc(g.away)+' <i>@</i> '+esc(g.home)+wxChip(WX[gk])+'<span class="gtag">'+g.ps.length+' players ›</span></div>'
+    html+='<div class="gcard'+(g.past?' live':'')+(!q&&isShut(gk)?' shut':'')+'" data-g="'+esc(gk)+'"><div class="ghead" data-g="'+esc(gk)+'" role="button" aria-label="Shrink or expand this game"><div class="mid"><div class="nm">'+esc(g.away)+' <i>@</i> '+esc(g.home)+wxChip(WX[gk])+'<span class="gtag">'+g.ps.length+' players</span></div>'
       +(sc?'<div class="sub scline">'+esc(sc)+'</div>':'')
       +'<div class="sub">'+(g.past&&!sc?'<b class="kicked">In progress</b> · ':'')+(g.day?fmtDay(g.day):'')+(g.time?' · '+fmtKick(g.time)+' ET':'')+(tt?' · '+tt:'')+'</div>'
       +'<div class="sub tp">'+(g.past&&sc?'':(g.time?fmtKick(g.time)+' ET · ':''))+'Top pick: <b>'+esc(top.name)+'</b> '+top.pos.toUpperCase()+' · '+pctTxt(top)+(hit(top)?' pregame':'')+'</div></div>'
