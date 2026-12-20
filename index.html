@@ -447,13 +447,18 @@
   .ghead{cursor:pointer}
   .fold{background:none;border:0;padding:8px 2px 8px 8px;margin:-8px 0;cursor:pointer;color:var(--dim);-webkit-tap-highlight-color:transparent}
   @media (max-width:420px){ .sba,.sbs{font-size:38px} }
+  /* scored: check + pregame % */
+  :root{--hit:#ffd84d} :root[data-theme="light"]{--hit:#9a6b00}
+  .pcard .cp{white-space:nowrap}
+  .pr.hitpr{border-color:rgba(255,215,0,.5);background:rgba(255,215,0,.08)}
+  .hpx{font:600 9.5px/1 var(--mono);color:var(--mut);letter-spacing:.08em;text-transform:uppercase;margin-top:-2px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top"><div class="in">
     <div class="brand">
-      <div class="hd"><h1 id="title">NFL <span>WEEK</span></h1><div class="wkline" id="wkLine">Week · <span id="sortLbl">sorted by game</span></div></div>
+      <div class="hd"><h1 id="title">NFL <span>WEEK</span></h1></div>
       <div class="r">
         <span class="wk" id="wkTile" hidden></span>
         <button class="theme" id="gearBtn" type="button" aria-label="Model settings and data" aria-expanded="false" title="Model settings and data">⚙</button>
@@ -544,8 +549,8 @@
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261220g"></script>
-<script src="/scheme.js?v=20261220g"></script>
-<script src="/app.js?v=20261220g"></script>
+<script src="/build.js?v=20261220h"></script>
+<script src="/scheme.js?v=20261220h"></script>
+<script src="/app.js?v=20261220h"></script>
 </body>
 </html>
