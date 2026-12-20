@@ -2227,7 +2227,7 @@ function render(){
  $('boardTitle').textContent=tab==='games'?weekLabel()+' games':tab==='saved'?'My watchlist':tab==='weeks'?'Past weeks':'Anytime TD rankings';
  drawRecap();
  for(const id of ['chips','activeToggle','matchbox','sortbox','fold','resultCount'])$(id).closest('.controls,.titleBox')&&($(id).style.display=tab==='weeks'?'none':'');
- $('q').closest('.search').style.display=tab==='weeks'?'none':'';
+ $('q').closest('.titleRight').style.display=tab==='weeks'?'none':'';
  if(tab==='weeks'){$('overview').hidden=true;drawWeeks();return}
  $('overview').hidden=tab!=='board'||!allPlayers.some(p=>p.active&&!isDone(p));
  if(!$('overview').hidden){drawSpot();drawSlate()}
