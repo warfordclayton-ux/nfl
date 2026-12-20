@@ -452,6 +452,10 @@
   .pcard .cp{white-space:nowrap}
   .pr.hitpr{border-color:rgba(255,215,0,.5);background:rgba(255,215,0,.08)}
   .hpx{font:600 9.5px/1 var(--mono);color:var(--mut);letter-spacing:.08em;text-transform:uppercase;margin-top:-2px}
+  /* game header: tap the box to fold, the arrow opens the game page */
+  .gpb{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--accent);background:var(--accentSoft);color:var(--accent);
+    font:700 20px/1 sans-serif;padding:0 0 2px 2px;cursor:pointer;margin-left:4px;box-shadow:0 0 10px -4px var(--glow);-webkit-tap-highlight-color:transparent}
+  .gpb:active{transform:scale(.94)}
 </style>
 </head>
 <body>
@@ -549,8 +553,8 @@
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261220h"></script>
-<script src="/scheme.js?v=20261220h"></script>
-<script src="/app.js?v=20261220h"></script>
+<script src="/build.js?v=20261220i"></script>
+<script src="/scheme.js?v=20261220i"></script>
+<script src="/app.js?v=20261220i"></script>
 </body>
 </html>
