@@ -486,7 +486,7 @@
   </div>
 
   <div class="chips" id="chips" role="group" aria-label="Position">
-    <button type="button" data-p="all">All</button><button type="button" data-p="wr">WR</button><button type="button" data-p="rb">RB</button><button type="button" data-p="te">TE</button>
+    <button type="button" data-p="all">All</button><button type="button" data-p="qb">QB</button><button type="button" data-p="wr">WR</button><button type="button" data-p="rb">RB</button><button type="button" data-p="te">TE</button>
   </div>
 
   <div class="tools">
@@ -524,7 +524,7 @@
   <details class="adv">
     <summary><span>📋 Player data (CSV)</span><span>›</span></summary>
     <div class="advb">
-      <select class="sort" id="dataPos" aria-label="Position data" style="margin-top:2px"><option value="wr">WR data</option><option value="rb">RB data</option><option value="te">TE data</option></select>
+      <select class="sort" id="dataPos" aria-label="Position data" style="margin-top:2px"><option value="qb">QB data</option><option value="wr">WR data</option><option value="rb">RB data</option><option value="te">TE data</option></select>
       <p class="hint" id="schema"></p>
       <textarea id="playerCsv"></textarea>
       <div class="btnrow"><button class="btn p" id="recompute">Recompute</button><button class="btn" id="exportPlayers">Export CSV</button></div>
@@ -546,6 +546,7 @@
     <summary><span>ℹ How it works and where the data comes from</span><span>›</span></summary>
     <div class="advb about">
       <p><b>Formula.</b> Expected TDs λ = base × opportunity × matchup × scheme fit × team total, and anytime TD chance = 1 − e<sup>−λ</sup>. Base is this season's average TD rate for the position. Each factor compares the player or defense with the league average.</p>
+      <p><b>Quarterbacks:</b> an anytime TD for a quarterback means he runs or catches the touchdown himself; touchdown passes don't count. So a QB's odds come from his carries, his expected rushing TDs from field position, his own rushing TD rate, and the rushing TDs this defense has allowed to quarterbacks. His card also projects passing yards, passing TDs and rushing yards.</p>
       <p><b>Opportunity:</b> targets and carries per game (season blended with the last 4 games), expected TDs per game from field position (ffverse ffopportunity), and actual TD rate.</p>
       <p><b>Matchup:</b> TDs the opponent allows to the position per game this season (regressed toward average), its pass/run lean from yards allowed, and its red-zone TD rate allowed.</p>
       <p><b>Defensive scheme fit:</b> built from FTN's play charting for this season, joined to play-by-play. It measures how often each defense blitzes on dropbacks and how often it plays light boxes (6 or fewer in the box) against the run. It then uses the player's own splits: for pass catchers, his share of targets when the defense blitzes vs when it doesn't; for running backs, his yards per carry against light vs loaded boxes. A player who does better against what this defense does most gets a boost. Coverage type (man vs zone, Cover 1/2/3) isn't publicly charted for 2026, so it isn't part of this.</p>
@@ -559,8 +560,8 @@
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261220k"></script>
-<script src="/scheme.js?v=20261220k"></script>
-<script src="/app.js?v=20261220k"></script>
+<script src="/build.js?v=20261220l"></script>
+<script src="/scheme.js?v=20261220l"></script>
+<script src="/app.js?v=20261220l"></script>
 </body>
 </html>

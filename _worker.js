@@ -132,9 +132,21 @@ async function serveLive(request, ctx) {
   (((d.boxscore || {}).players) || []).forEach(side => {
     const team = tm(String(((side.team || {}).abbreviation) || "").toUpperCase());
     (side.statistics || []).forEach(cat => {
-      const kind = cat.name; if (kind !== "rushing" && kind !== "receiving") return;
+      const kind = cat.name; if (kind !== "rushing" && kind !== "receiving" && kind !== "passing") return;
       const keys = (cat.keys || []).map(k => String(k)), labels = (cat.labels || []).map(l => String(l).toUpperCase());
       const col = (k, l) => { let i = keys.indexOf(k); if (i < 0) i = labels.indexOf(l); return i; };
+      if (kind === "passing") {
+        // passing line for quarterbacks; passing TDs are kept apart because they aren't anytime TDs
+        const ca = col("completions/passingAttempts", "C/ATT"), py = col("passingYards", "YDS"), pt = col("passingTouchdowns", "TD"), pi = col("interceptions", "INT");
+        (cat.athletes || []).forEach(a => {
+          const nm = ((a.athlete || {}).displayName) || ""; if (!nm) return;
+          const st = a.stats || [], n = i => { const x = i >= 0 ? parseFloat(st[i]) : 0; return isNaN(x) ? 0 : x; };
+          const m = /^(\d+)\/(\d+)$/.exec(ca >= 0 ? String(st[ca] || "") : "");
+          const p = players[team + "|" + nm] || (players[team + "|" + nm] = { team, name: nm, car: 0, ru: 0, rec: 0, ry: 0, tgt: 0, td: 0 });
+          p.cmp = m ? +m[1] : 0; p.att = m ? +m[2] : 0; p.py = n(py); p.ptd = n(pt); p.pint = n(pi);
+        });
+        return;
+      }
       const ix = kind === "rushing" ? { n: col("rushingAttempts", "CAR"), y: col("rushingYards", "YDS"), t: col("rushingTouchdowns", "TD") }
                                     : { n: col("receptions", "REC"), y: col("receivingYards", "YDS"), t: col("receivingTouchdowns", "TD"), g: col("receivingTargets", "TGTS") };
       (cat.athletes || []).forEach(a => {

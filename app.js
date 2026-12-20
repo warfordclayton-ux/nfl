@@ -1,10 +1,11 @@
 var W_DEFAULT={ rz:0.55, vol:0.15, def:0.6, tot:1.0, form:0.30, sch:1.0 };
 var CFG = {
-  base:{ wr:0.35, rb:0.47, te:0.28 },
+  base:{ wr:0.35, rb:0.47, te:0.28, qb:0.15 },
   avg:{
     wr:{ vol:6.7, rz:0.35, form:0.36, defTd:0.89 },
     te:{ vol:4.9, rz:0.27, form:0.29, defTd:0.43 },
-    rb:{ vol:13.5, rz:0.44, form:0.50, defTd:0.91 }
+    rb:{ vol:13.5, rz:0.44, form:0.50, defTd:0.91 },
+    qb:{ vol:5.0, rz:0.13, form:0.15, defTd:0.16 }
   },
   avgTotal:22.5, lgRz:0.55,
   w:{ rz:W_DEFAULT.rz, vol:W_DEFAULT.vol, def:W_DEFAULT.def, tot:W_DEFAULT.tot, form:W_DEFAULT.form, sch:W_DEFAULT.sch }
@@ -23,16 +24,18 @@ var SAMPLE={
       "Sample WR C,CIN,BAL,9.2,0.55,0.58,25.5,Q","Sample WR D,PHI,DAL,8.4,0.40,0.35,27.0,1"].join("\n"),
   te:["Sample TE A,KC,LV,7.2,0.50,0.52,27.5,1","Sample TE B,BAL,CIN,6.1,0.40,0.45,26.0,1"].join("\n"),
   rb:["Sample RB A,BAL,CIN,16.5,0.90,2.1,0.85,26.0,1","Sample RB B,PHI,DAL,17.2,0.80,3.4,0.78,27.0,1",
-      "Sample RB C,DET,GB,15.8,0.70,3.9,0.74,28.5,OUT"].join("\n")
+      "Sample RB C,DET,GB,15.8,0.70,3.9,0.74,28.5,OUT"].join("\n"),
+  qb:["Sample QB A,BUF,MIA,7.2,0.40,0,0.45,27.0,1","Sample QB B,PHI,DAL,5.1,0.25,0,0.20,26.0,1"].join("\n")
 };
 var SCHEMA={
   wr:"Columns: name, team, opp, targets/g, xTD/g (red-zone role), TD/g, teamTotal, status (1 / Q / D / OUT)",
   te:"Columns: name, team, opp, targets/g, xTD/g (red-zone role), TD/g, teamTotal, status (1 / Q / D / OUT)",
-  rb:"Columns: name, team, opp, carries/g, xTD/g (red-zone role), targets/g, TD/g, teamTotal, status (1 / Q / D / OUT)"
+  rb:"Columns: name, team, opp, carries/g, xTD/g (red-zone role), targets/g, TD/g, teamTotal, status (1 / Q / D / OUT)",
+  qb:"Columns: name, team, opp, carries/g, rushing xTD/g, targets/g, rushing+receiving TD/g, teamTotal, status (1 / Q / D / OUT). Passing TDs don't count."
 };
 
-var posFilter=(function(){ try{ var v=localStorage.getItem("tdPos"); return /^(wr|rb|te)$/.test(v)?v:"all"; }catch(e){ return "all"; } })();
-var POS=["wr","rb","te"], dataPos="wr", CSV={wr:"",rb:"",te:""}, sortMode="game", onlyActive=true, query="";
+var posFilter=(function(){ try{ var v=localStorage.getItem("tdPos"); return /^(wr|rb|te|qb)$/.test(v)?v:"all"; }catch(e){ return "all"; } })();
+var POS=["qb","wr","rb","te"], dataPos="wr", CSV={wr:"",rb:"",te:"",qb:""}, DEFQB={}, sortMode="game", onlyActive=true, query="";
 var defMap={}, LIVE=null, SCH=null, LIVE_F=null, statusParts={main:"",scheme:""};
 var openSet={};   // keep dropdowns open across re-renders
 
@@ -54,7 +57,7 @@ function parsePlayers(txt,pos){
   var out=[];
   txt.trim().split(/\n+/).forEach(function(l){
     var p=l.split(",").map(function(s){return s.trim();});
-    if(pos==="rb"){
+    if(pos==="rb"||pos==="qb"){
       if(p.length<8) return;
       out.push({name:p[0],team:p[1],opp:(p[2]||"").toUpperCase(),cpg:fnum(p[3],0),
         rzCpg:fnum(p[4],0),tpg:fnum(p[5],0),tdRate:fnum(p[6],0),total:fnum(p[7],CFG.avgTotal),
@@ -74,19 +77,20 @@ function compute(pl,pos,info){
   var d=defMap[pl.opp]||{wr:a.defTd,rb:a.defTd,te:a.defTd,rz:CFG.lgRz,funnel:0};
   var volRaw,rzRaw;
   if(pos==="rb"){ volRaw=(pl.cpg+pl.tpg*0.6)/a.vol; rzRaw=pl.rzCpg/a.rz; }
+  else if(pos==="qb"){ volRaw=pl.cpg/a.vol; rzRaw=pl.rzCpg/a.rz; }   // QBs: only rushing (and the odd catch) counts
   else { volRaw=pl.tpg/a.vol; rzRaw=pl.rzTpg/a.rz; }
   var volMult=factor(volRaw,w.vol), rzMult=factor(rzRaw,w.rz), formMult=factor(pl.tdRate/a.form,w.form);
   var oppMult=volMult*rzMult*formMult;
-  var defAllow=d[pos];
+  var defAllow=pos==="qb"? (DEFQB[pl.opp]!=null?DEFQB[pl.opp]:a.defTd) : d[pos];
   var tdMult=factor(defAllow/a.defTd,w.def);
-  var sign=(pos==="rb")?-1:1;
+  var sign=(pos==="rb"||pos==="qb")?-1:1;
   var funMult=(1+0.15*sign*(d.funnel||0)*Math.min(1,w.def+0.2));
   var rzDef=(d.rz>0?d.rz:CFG.lgRz), rzMultD=factor(rzDef/CFG.lgRz,w.def*0.5);
   var defMult=tdMult*funMult*rzMultD;
   var totMult=factor(pl.total/CFG.avgTotal,w.tot);
   // scheme fit: the player's own splits vs what this defense does most
   var sf=null;
-  if(SCH && info && info.id){
+  if(SCH && info && info.id && pos!=="qb"){
     var role=pos==="rb"? (pl.cpg/((pl.cpg+pl.tpg)||1)) : null;
     sf=SCHEME.fit(SCH,info.id,pos,pl.opp,role);
   }
@@ -149,15 +153,18 @@ function dropdown(p,c,x){
     +cell("Fair odds",american(c.prob),(c.prob>=0.999?"he scored":(1/c.prob).toFixed(2)+" dec"))
     +'</div></div>';
   if(p._live){ var L=p._live, st=L.st;
-    var lg=(pos==="rb"?cell("Carries",st.car)+cell("Rush yds",st.ru):'')+cell("Catches",st.rec,st.tgt?"of "+st.tgt+" targets":"")+cell("Rec yds",st.ry)+cell("TDs",st.td)
+    var lg=pos==="qb"? cell("Passing",(st.cmp||0)+"/"+(st.att||0),(st.py||0)+" yds")+cell("Pass TD",st.ptd||0,(st.pint||0)+" INT")+cell("Carries",st.car)+cell("Rush yds",st.ru)+cell("Rush/rec TDs",st.td)
+      : (pos==="rb"?cell("Carries",st.car)+cell("Rush yds",st.ru):'')+cell("Catches",st.rec,st.tgt?"of "+st.tgt+" targets":"")+cell("Rec yds",st.ry)+cell("TDs",st.td)
       +cell("Game left",Math.round(L.left*100)+"%",esc(qtrLabel(L.box)))+cell("TD odds at kickoff",pctS(c.preProb));
     h+='<div class="blk"><h4>Live so far</h4><div class="grid">'+lg+'</div><p class="note">From ESPN\'s live box score, refreshed every minute. '
       +(st.td?'He has scored, so his anytime TD has cashed.':'His TD odds now count only the time left: kickoff expected TDs × '+Math.round(L.left*100)+'% of the game left.')
       +' Projections are what he has so far plus his pre-game projection for the time left.</p></div>'; }
   var pr=project(p,x);
   if(pr){
-    var pg=pos==="rb"? cell("Rush yds",Math.round(pr.ru),"avg "+Math.round(x.rupg))+cell("Receptions",f1(pr.rec),"avg "+f1(x.recpg))+cell("Rec yds",Math.round(pr.ry),"avg "+Math.round(x.rypg))
+    var pg=pos==="qb"? cell("Pass yds",Math.round(pr.py),"avg "+Math.round(x.pypg||0))+cell("Pass TD",f1(pr.ptd),"avg "+f1(x.ptdpg||0))+cell("Rush yds",Math.round(pr.ru),"avg "+Math.round(x.rupg))
+          : pos==="rb"? cell("Rush yds",Math.round(pr.ru),"avg "+Math.round(x.rupg))+cell("Receptions",f1(pr.rec),"avg "+f1(x.recpg))+cell("Rec yds",Math.round(pr.ry),"avg "+Math.round(x.rypg))
                      : cell("Receptions",f1(pr.rec),"avg "+f1(x.recpg))+cell("Rec yds",Math.round(pr.ry),"avg "+Math.round(x.rypg));
+    if(pos==="qb") pg+=cell("Opp run yds allowed","×"+x.dRush.toFixed(2),"vs league");
     pg+=cell("Opp yards allowed",(pos==="rb"?"run ×"+x.dRush.toFixed(2):"pass ×"+x.dRec.toFixed(2)),"vs league");
     pg+=cell("Weather",(pos==="rb"?"run ×"+pr.we.run.toFixed(2):"pass ×"+pr.we.pass.toFixed(2)),esc(pr.we.note||"no forecast yet"));
     pg+=cell("Team total ×",pr.tot.toFixed(2),"Vegas")+cell("Scheme ×",pr.sch.toFixed(2),"half strength");
@@ -166,14 +173,15 @@ function dropdown(p,c,x){
   }
   // data
   var g='';
-  if(pos==="rb"){ g+=cell("Carries / g",p.cpg)+cell("Targets / g",p.tpg)+cell("Expected TD / g",p.rzCpg); }
+  if(pos==="qb"){ g+=cell("Pass att / g",f1(x.attpg||0),f1(x.cmppg||0)+" comp")+cell("Pass yds / g",Math.round(x.pypg||0),f1(x.ptdpg||0)+" TD · "+f1(x.intpg||0)+" INT")+cell("Carries / g",p.cpg)+cell("Expected rush TD / g",p.rzCpg); }
+  else if(pos==="rb"){ g+=cell("Carries / g",p.cpg)+cell("Targets / g",p.tpg)+cell("Expected TD / g",p.rzCpg); }
   else { g+=cell("Targets / g",p.tpg)+cell("Expected TD / g",p.rzTpg); }
   g+=cell("TD / g",p.tdRate,x.g?x.tds+" in "+x.g+" G":"");
   g+=cell("vs "+esc(p.opp)+(x.yrs>1?" ("+x.yrs+" yrs)":""),x.vs?x.vs.td+" TD":"—",x.vs?"in "+x.vs.g+" G":"no games");
-  h+='<div class="blk"><h4>Season data</h4><div class="grid">'+g+'</div></div>';
+  h+='<div class="blk"><h4>Season data</h4><div class="grid">'+g+'</div>'+(pos==="qb"?'<p class="note">For a quarterback, anytime TD means he runs or catches a touchdown himself. Touchdown passes don\'t count, so his odds come from his rushing.</p>':'')+'</div>';
   // game logs: last 3 against this opponent, then last 5 games
-  h+='<div class="blk"><h4>Last 3 vs '+esc(p.opp)+'</h4>'+gameTable(x.vs3,false,"No games against "+esc(p.opp)+" in the last "+(x.yrs||1)+" seasons.",pos==='rb')+'</div>';
-  h+='<div class="blk"><h4>Last 5 games</h4>'+gameTable(x.last5,true,"No game logs yet.",pos==='rb')+'</div>';
+  h+='<div class="blk"><h4>Last 3 vs '+esc(p.opp)+'</h4>'+gameTable(x.vs3,false,"No games against "+esc(p.opp)+" in the last "+(x.yrs||1)+" seasons.",pos==='rb'?true:pos==='qb'?'qb':false)+'</div>';
+  h+='<div class="blk"><h4>Last 5 games</h4>'+gameTable(x.last5,true,"No game logs yet.",pos==='rb'?true:pos==='qb'?'qb':false)+'</div>';
   // scheme
   var d=defMap[p.opp]||{};
   h+='<div class="blk"><h4>'+esc(p.opp)+' defensive scheme</h4>';
@@ -241,11 +249,11 @@ function gameLabel(gm){
 function gameTable(list,showOpp,empty,rb){
   if(!list||!list.length) return '<p class="note">'+empty+'</p>';
   var head='<tr><th>Game</th>'+(showOpp?'<th>Opp</th>':'')
-    +(rb?'<th>Car</th><th>Rush</th><th>Rec</th><th>Rec yds</th>':'<th>Tgt</th><th>Rec</th><th>Yds</th>')+'<th>TD</th></tr>';
+    +(rb==='qb'?'<th>Cmp/Att</th><th>Pass</th><th>Pass TD</th><th>Car</th><th>Rush</th>':rb?'<th>Car</th><th>Rush</th><th>Rec</th><th>Rec yds</th>':'<th>Tgt</th><th>Rec</th><th>Yds</th>')+'<th>'+(rb==='qb'?'Rush TD':'TD')+'</th></tr>';
   var body=list.map(function(gm){
     var td=gm.rtd+gm.utd;
     return '<tr><td>'+gameLabel(gm)+'</td>'+(showOpp?'<td>'+esc(gm.opp)+'</td>':'')
-      +(rb?'<td>'+gm.car+'</td><td>'+gm.ru+'</td><td>'+gm.rec+'</td><td>'+gm.ry+'</td>':'<td>'+gm.tgt+'</td><td>'+gm.rec+'</td><td>'+gm.ry+'</td>')
+      +(rb==='qb'?'<td>'+(gm.cmp||0)+'/'+(gm.att||0)+'</td><td>'+(gm.py||0)+'</td><td>'+(gm.ptd||0)+'</td><td>'+gm.car+'</td><td>'+gm.ru+'</td>':rb?'<td>'+gm.car+'</td><td>'+gm.ru+'</td><td>'+gm.rec+'</td><td>'+gm.ry+'</td>':'<td>'+gm.tgt+'</td><td>'+gm.rec+'</td><td>'+gm.ry+'</td>')
       +'<td class="'+(td>0?'td':'')+'">'+td+'</td></tr>';
   }).join("");
   return '<div class="gt"><table>'+head+body+'</table></div>';
@@ -291,7 +299,7 @@ function liveBox(b,g){
 }
 function liveFor(p,x){
   if(!x||!x.day) return null; var k=gameKeyFor(p,x).split("|"), lb=LIVEBOX[k[1]+"|"+k[2]]; if(!lb) return null;
-  var st=lb.players[normName(p.name)+"|"+p.team]||lb.players["*"+normName(p.name)]||{car:0,ru:0,rec:0,ry:0,tgt:0,td:0};
+  var st=lb.players[normName(p.name)+"|"+p.team]||lb.players["*"+normName(p.name)]||{car:0,ru:0,rec:0,ry:0,tgt:0,td:0,cmp:0,att:0,py:0,ptd:0,pint:0};
   return { st:st, left:lb.left, box:lb };
 }
 function qtrLabel(lb){ if(/half/i.test(lb.detail)) return "Halftime"; if(lb.period>4) return "OT "+lb.clock; return "Q"+lb.period+" "+lb.clock; }
@@ -311,13 +319,20 @@ function project(p,x){
   var sch=(p._c&&p._c.schMult)?Math.pow(p._c.schMult,0.5):1;   // scheme fit, at half strength for yards
   var pass=Math.pow(x.dRec||1,0.6)*tot*we.pass*sch, run=Math.pow(x.dRush||1,0.6)*tot*we.run*sch;
   var out={ rec:x.recpg*(1+(pass-1)*0.6), ry:x.rypg*pass, ru:x.rupg*run, we:we, tot:tot, sch:sch };
-  if(p._live){ var L=p._live, st=L.st; out.pre={rec:out.rec,ry:out.ry,ru:out.ru};
-    out.rec=st.rec+out.rec*L.left; out.ry=st.ry+out.ry*L.left; out.ru=st.ru+out.ru*L.left; out.live=true; }
+  if(p.pos==="qb"){ out.py=(x.pypg||0)*pass; out.ptd=(x.ptdpg||0)*Math.pow(x.dRec||1,0.3)*tot*we.pass; out.att=x.attpg||0; }
+  if(p._live){ var L=p._live, st=L.st; out.pre={rec:out.rec,ry:out.ry,ru:out.ru,py:out.py};
+    out.rec=st.rec+out.rec*L.left; out.ry=st.ry+out.ry*L.left; out.ru=st.ru+out.ru*L.left; out.live=true;
+    if(p.pos==="qb"){ out.py=(st.py||0)+out.py*L.left; out.ptd=(st.ptd||0)+out.ptd*L.left; } }
   return out;
 }
 function f1(v){ return (Math.round(v*10)/10).toFixed(1); }
 function projLine(p,x){
   var pr=project(p,x); if(!pr) return "";
+  if(p.pos==="qb"){
+    if(p._live){ var sq=p._live.st;
+      return '<div class="proj lvline"><b>Live</b> '+(sq.cmp||0)+'/'+(sq.att||0)+' · '+(sq.py||0)+' pass yds · '+sq.ru+' rush'+(sq.td?' · <b>'+sq.td+' TD</b>':'')+' <span class="arr">→</span> '+Math.round(pr.py)+' pass · '+Math.round(pr.ru)+' rush</div>'; }
+    return '<div class="proj">Proj: '+Math.round(pr.py)+' pass yds · '+f1(pr.ptd)+' pass TD · '+Math.round(pr.ru)+' rush yds</div>';
+  }
   var parts = p.pos==="rb" ? [Math.round(pr.ru)+' rush yds', f1(pr.rec)+' rec', Math.round(pr.ry)+' rec yds']
                            : [f1(pr.rec)+' rec', Math.round(pr.ry)+' yds'];
   if(p._live){ var st=p._live.st;
@@ -352,8 +367,8 @@ function row(p,i,info){
 function cardProj(p,x){
   var pr=project(p,x); if(!pr) return "";
   if(p._live){ var st=p._live.st;
-    return '<span class="cpl"><b>Now</b> '+(p.pos==="rb"? st.ru+' rush · '+st.rec+' rec' : st.rec+' rec · '+st.ry+' yds')+'</span>'; }
-  return '<span class="cpj">'+(p.pos==="rb"? Math.round(pr.ru)+' rush · '+f1(pr.rec)+' rec' : f1(pr.rec)+' rec · '+Math.round(pr.ry)+' yds')+'</span>';
+    return '<span class="cpl"><b>Now</b> '+(p.pos==="qb"? (st.py||0)+' pass · '+st.ru+' rush' : p.pos==="rb"? st.ru+' rush · '+st.rec+' rec' : st.rec+' rec · '+st.ry+' yds')+'</span>'; }
+  return '<span class="cpj">'+(p.pos==="qb"? Math.round(pr.py)+' pass · '+Math.round(pr.ru)+' rush' : p.pos==="rb"? Math.round(pr.ru)+' rush · '+f1(pr.rec)+' rec' : f1(pr.rec)+' rec · '+Math.round(pr.ry)+' yds')+'</span>';
 }
 function flagOf(p){ return p._live&&p._live.st.td ? '<span class="fl fl-s">SCORED</span>' : p.tag==="OUT"?'<span class="fl fl-r">OUT</span>':p.tag==="D"?'<span class="fl fl-r">D</span>':p.tag==="Q"?'<span class="fl fl-g">Q</span>':""; }
 function pcard(p,i,info){
@@ -866,7 +881,8 @@ function fetchLive(){
     .then(function(d){
       if(!d.ok || !d.wr) throw new Error("no players built");
       LIVE=d; LIVE_F=F_CUR;
-      ["wr","rb","te"].forEach(function(k){ CFG.avg[k]=d.avg[k]; CFG.base[k]=d.base[k]; });
+      ["wr","rb","te","qb"].forEach(function(k){ if(d.avg[k]){ CFG.avg[k]=d.avg[k]; CFG.base[k]=d.base[k]; } });
+      DEFQB=d.defQb||{};
       CFG.avgTotal=d.avgTotal;
       document.getElementById("defCsv").value=d.def;
       var m=d.meta;
