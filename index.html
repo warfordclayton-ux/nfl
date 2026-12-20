@@ -1077,6 +1077,25 @@ dialog::backdrop{background:#020714ac;backdrop-filter:blur(5px);-webkit-backdrop
 .wscore .crest{width:1.3rem;height:1.4rem}
 .wscore small{font-size:.74rem}
 @media(max-width:30rem){.head nav button{font-size:.8rem}}
+/* moving game backgrounds: the two team colours drift; live games move faster with a pulsing edge; finals sit still */
+.gbg{position:relative;isolation:isolate;overflow:hidden}
+.gbg>.gfx,.gameLink.gbg:before{content:'';position:absolute;inset:-35%;z-index:-1;pointer-events:none;
+ background:radial-gradient(closest-side at 28% 38%,color-mix(in srgb,var(--c1) 70%,transparent),transparent),radial-gradient(closest-side at 74% 64%,color-mix(in srgb,var(--c2) 70%,transparent),transparent);
+ opacity:.32;animation:gdrift 20s ease-in-out infinite alternate;will-change:transform}
+.gameLink.gbg{border-radius:.7rem}
+.gameLink.gbg:before{opacity:.22}
+[data-theme=light] .gbg>.gfx,[data-theme=light] .gameLink.gbg:before{opacity:.2}
+@keyframes gdrift{0%{transform:translate3d(-7%,-5%,0) rotate(0) scale(1)}50%{transform:translate3d(4%,6%,0) rotate(6deg) scale(1.08)}100%{transform:translate3d(8%,-3%,0) rotate(-4deg) scale(1)}}
+.gbg.live>.gfx,.gameLink.gbg.live:before{opacity:.5;animation-duration:6s}
+.gbg.live:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c2) 75%,transparent),inset 0 0 22px color-mix(in srgb,var(--c1) 35%,transparent);animation:gpulse 2.6s ease-in-out infinite}
+@keyframes gpulse{50%{opacity:.3}}
+.gbg.final>.gfx{animation:none;opacity:.16;filter:saturate(.35)}
+.wxfx{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.22}
+.wxfx.rain{background-image:repeating-linear-gradient(105deg,transparent 0 9px,color-mix(in srgb,var(--fg) 55%,transparent) 9px 10px,transparent 10px 23px);background-size:60px 60px;animation:grain .7s linear infinite}
+.wxfx.snow{background-image:radial-gradient(circle,var(--fg) 1.2px,transparent 1.8px),radial-gradient(circle,var(--fg) 1px,transparent 1.6px);background-size:34px 34px,22px 22px;background-position:0 0,11px 7px;opacity:.28;animation:gsnow 9s linear infinite}
+@keyframes grain{to{background-position:-12px 60px}}
+@keyframes gsnow{to{background-position:20px 136px,-14px 95px}}
+@media(prefers-reduced-motion:reduce){.gbg>.gfx,.gameLink.gbg:before,.gbg.live:after,.wxfx{animation:none}}
 </style>
 </head>
 <body>
@@ -2154,7 +2173,7 @@ function drawSpot(){
 }
 function drawSlate(){
  $('slate').innerHTML=`<div class="slateTitle"><h2>${ico('calendar')}${weekLabel()} games</h2><button data-nav="games">View all (${games.length})</button></div>`+
- games.filter(g=>!g.final).slice(0,4).map(g=>`<button class="gameLink" data-game="${esc(g.k)}" aria-label="${esc(team(g.away)+' at '+team(g.home))}, game details">${matchup(g)}${g.live?`<b>${g.score.as}–${g.score.hs}</b>`:wx(g.k)||'<span></span>'}<span class="gameTime">${when(g)}</span></button>`).join('');
+ games.filter(g=>!g.final).slice(0,4).map(g=>`<button class="gameLink${bgAttr(g)}" data-game="${esc(g.k)}" aria-label="${esc(team(g.away)+' at '+team(g.home))}, game details">${matchup(g)}${g.live?`<b>${g.score.as}–${g.score.hs}</b>`:wx(g.k)||'<span></span>'}<span class="gameTime">${when(g)}</span></button>`).join('');
 }
 function tableHead(){
  const sortCol=(key,label,cls)=>`<button class="${cls}" data-sort="${key}" aria-label="Sort by ${esc(label)}" aria-pressed="${sortKey===key}">${label}${sortKey===key?ico(asc?'up':'down'):''}</button>`;
@@ -2263,7 +2282,7 @@ function drawGames(players){
   let group=g.final?'Final':g.live?'Live games':fmtDay(g.day)+(g.time?' · '+fmtKick(g.time)+' ET':'');
   if(group!==last){out+=`<h2 class="groupTitle">${esc(group)}</h2>`;last=group}
   let p=g.ps[0];
-  out+=`<article class="matchCard ${g.live?'inPlay':g.final?'doneGame':''}">
+  out+=`<article class="matchCard ${g.live?'inPlay':g.final?'doneGame':''}${bgAttr(g)}">${bgFx(g)}
   <div class="matchHead"><button class="flex headGame" data-foldkey="${k}" aria-expanded="${isOpen}" ${query.trim()?'disabled':''}>
   ${ico(isOpen?'up':'down')}<span>${matchup(g)}<span class="meta">${g.live||g.final?`${g.score.as} – ${g.score.hs} · ${when(g)}`:wx(g.k)} ${esc(g.stadium||'')}</span></span></button>
   <div class="matchBest">${g.final?(n=>n?n+' TD scorer'+(n>1?'s':''):'No TDs on the board')(g.ps.filter(hit).length):esc(p.name)+' <b>'+shownPct(p)+'</b>'}</div>
@@ -2356,7 +2375,7 @@ function drawGame(){
  const whenText=hasScore?(d?.detail||g.score?.detail||''):g.day?fmtDay(g.day)+' · '+fmtKick(g.time)+' ET':g.score?.detail||'Upcoming';
  const title=tab==='board'?'Rankings':tab==='saved'?'Tracker':tab==='lab'?'Insights':tab==='lines'?'Odds':'Games';
  let html=`<div class="gIntro"><button class="linkBtn" data-back>${ico('left')}${title}</button><h1>${weekLabel()} · ${esc(g.away)} @ ${esc(g.home)}</h1></div>
- <section class="scoreCard"><div class="matchStatus ${live?'liveText':''}">${esc(whenText)}</div><div class="gameScore">${club(g.away,0)}<strong>${hasScore?esc(scores[0]??'–')+' – '+esc(scores[1]??'–'):'@'}</strong>${club(g.home,1)}</div>
+ <section class="scoreCard${bgAttr(g)}">${bgFx(g)}<div class="matchStatus ${live?'liveText':''}">${esc(whenText)}</div><div class="gameScore">${club(g.away,0)}<strong>${hasScore?esc(scores[0]??'–')+' – '+esc(scores[1]??'–'):'@'}</strong>${club(g.home,1)}</div>
  <div class="matchStatus">${esc(g.stadium)} ${wx(g.k)}</div></section>
  ${ps.length?`<div class="gTools"><h2>${g.final?'Anytime TD results':'Anytime TD projections'}</h2><span class="muted">${ps.length} players</span></div>${rail(ps,g.k)}`:''}
  ${gameError?`<p class="hint">${esc(gameError)} <button class="linkBtn" data-retrygame>Retry</button></p>`:gameLoading&&!d?'<p class="hint">Checking for game stats…</p>':''}
@@ -2466,6 +2485,11 @@ function refreshPlayer(){
 
 // A pregame record is immutable. Outcomes attach separately when a final stat line arrives.
 const toneOf=t=>'#'+(teamColors[TEAMS.indexOf(t)]||'245782');
+// Each game's moving background: the two team colours drift slowly; faster with a pulsing edge while live,
+// still and muted once final, with rain or snow drifting across when the kickoff forecast calls for it.
+function bgState(g){let w=WX[g.k],st=g.final||curGameStatus(g)==='final'?'final':g.live?'live':'pre',fx=w&&!w.indoor&&!w.err&&!g.final?(w.snow?'snow':/🌧|⛈/.test(w.icon||'')||w.pop>=60?'rain':''):'';return {st,fx}}
+function bgAttr(g){let b=bgState(g);return ` gbg ${b.st}" style="--c1:${toneOf(g.away)};--c2:${toneOf(g.home)}`}
+function bgFx(g){let f=bgState(g).fx;return `<i class="gfx" aria-hidden="true"></i>${f?`<i class="wxfx ${f}" aria-hidden="true"></i>`:''}`}
 const pct1=n=>Number.isFinite(n)?(n*100).toFixed(1)+'%':'—';
 const delta=n=>Number.isFinite(n)?(n>0?'+':'')+(100*n).toFixed(1)+' pp':'—';
 const isFinal=g=>g?.state==='post'||!!g?.done;
