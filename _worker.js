@@ -154,6 +154,47 @@ async function serveLive(request, ctx) {
   return res;
 }
 
+// /api/game?event=<ESPN id> -> one game's page: scoreboard (score by quarter), full box score by team,
+// team stats and scoring plays, from ESPN's free public game summary. Cached 30 s.
+async function serveGame(request, ctx) {
+  const u = new URL(request.url);
+  const ev = u.searchParams.get("event") || "";
+  if (!/^\d{6,12}$/.test(ev)) return json({ ok: false, error: "bad game request" }, 400);
+  const cache = caches.default;
+  const key = new Request(u.origin + "/__game-cache/" + ev);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const up = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=" + ev, { headers: { "accept": "application/json" } });
+  if (!up.ok) return json({ ok: false, error: "game upstream " + up.status }, 502);
+  const d = await up.json();
+  const tm = a => ESPN_FIX[a] || a, ab = t => tm(String(((t || {}).abbreviation) || "").toUpperCase());
+  const S = x => String(x == null ? "" : x).slice(0, 80);
+  const comp = ((d.header || {}).competitions || [])[0] || {}, st = comp.status || {};
+  const teams = (comp.competitors || []).map(c => ({
+    abbr: ab(c.team), name: S((c.team || {}).displayName), side: c.homeAway === "home" ? "home" : "away",
+    score: c.score == null ? "" : S(c.score), record: S((((c.record || [])[0]) || {}).summary),
+    lines: (c.linescores || []).map(l => S(l.displayValue != null ? l.displayValue : l.value)), winner: !!c.winner }))
+    .sort((a, b) => (a.side === "away" ? 0 : 1) - (b.side === "away" ? 0 : 1));
+  const box = (((d.boxscore || {}).players) || []).map(side => ({
+    team: ab(side.team),
+    cats: (side.statistics || []).map(cat => ({
+      name: S(cat.name), title: S(cat.text || cat.name), labels: (cat.labels || []).map(S),
+      rows: (cat.athletes || []).map(a => ({ name: S((a.athlete || {}).displayName), stats: (a.stats || []).map(S) })),
+      totals: (cat.totals || []).map(S) })) }));
+  const tstats = (((d.boxscore || {}).teams) || []).map(t => ({ team: ab(t.team),
+    stats: (t.statistics || []).map(x => ({ label: S(x.label || x.name), value: S(x.displayValue) })) }));
+  const scoring = (d.scoringPlays || []).map(sp => ({ team: ab(sp.team), type: S((sp.type || {}).abbreviation || (sp.type || {}).text),
+    text: String(sp.text || "").slice(0, 200), period: (sp.period || {}).number || 0, clock: S((sp.clock || {}).displayValue),
+    away: sp.awayScore, home: sp.homeScore }));
+  const ty = st.type || {};
+  const out = { ok: true, state: ty.state || "", done: !!ty.completed, period: st.period || 0, clock: S(st.displayClock),
+    detail: S(ty.shortDetail || ty.detail), teams, box, tstats, scoring };
+  const res = new Response(JSON.stringify(out), { headers: { "content-type": "application/json",
+    "cache-control": "public, max-age=30", "access-control-allow-origin": "*", "x-data-fetched": new Date().toISOString() } });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
@@ -164,6 +205,10 @@ export default {
     if (path === "/api/scores") {
       try { return await serveScores(request, ctx); }
       catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }
+    }
+    if (path === "/api/game") {
+      try { return await serveGame(request, ctx); }
+      catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
     }
     if (path === "/api/live") {
       try { return await serveLive(request, ctx); }
