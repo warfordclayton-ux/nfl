@@ -273,6 +273,20 @@
   details.adv>summary{font:700 11px/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase}
   .btn.p{box-shadow:0 0 12px -4px var(--glow)}
   @media (max-width:420px){ .av{width:36px;height:36px} .rank{width:16px;font-size:12px} .tabs{gap:4px 14px} .tabs button{font-size:10.5px;letter-spacing:.12em} h1{font-size:23px} }
+
+  /* live games: own section at the top, silver border */
+  :root{--silver:#c9d2de;--silverGlow:rgba(201,210,222,.28)}
+  :root[data-theme="light"]{--silver:#8a96a8;--silverGlow:rgba(138,150,168,.25)}
+  .gcard.live{border:1.5px solid var(--silver);border-radius:14px;padding:4px 10px 10px;box-shadow:0 0 18px -6px var(--silverGlow),inset 0 0 0 1px rgba(255,255,255,.03)}
+  .gcard.live .ghead{border-bottom-color:var(--silver)}
+  .sec.livesec{color:var(--silver)}
+  .sec.livesec .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4d5e;margin-right:7px;vertical-align:1px;box-shadow:0 0 8px #ff4d5e;animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  .ghead .sub.scline{font:700 13px/1.3 var(--mono);letter-spacing:.06em;color:var(--txt);text-transform:uppercase}
+  .lvline{font:600 11.5px/1.35 var(--mono);color:var(--silver);margin-top:3px}
+  .lvline b{color:var(--txt)}
+  .t-scored{background:rgba(255,215,0,.12);color:#ffd84d;border:1px solid rgba(255,215,0,.5)}
+  :root[data-theme="light"] .t-scored{color:#9a6b00;background:rgba(154,107,0,.10);border-color:rgba(154,107,0,.4)}
 </style>
 </head>
 <body>
@@ -350,15 +364,15 @@
       <p><b>Stat projections:</b> receptions and receiving yards (plus rushing yards for running backs) start from his per-game averages, half this season and half his last 4 games. They're scaled by how many receiving or rushing yards the opponent allows compared with the league (regressed toward average, capped between ×0.75 and ×1.3), his team's Vegas total, his scheme fit at half strength, and the kickoff weather: wind over 10 mph, a likely rain or snow, or 25°F and below cut passing and nudge rushing up a little. Domes get no weather effect, and retractable roofs count it at half. They're a guide, not a betting line.</p>
       <p><b>Injury history:</b> each player's dropdown lists this season's injuries from the weekly NFL injury reports: what it was, the first week he showed up, how high he was listed (Questionable, Doubtful, Out), games missed and when he played again. Stints on injured reserve, the PUP list or the non-football injury list come from roster status by week, with the week he was placed there and the week he was activated.</p>
       <p><b>Game logs:</b> each dropdown shows his last 3 games against this week's opponent and his last 5 games, from this season and the two before. Too few games against one team to weight in the math.</p>
-      <p><b>Data:</b> nflverse rosters (active players only), weekly game logs, injury report and schedule with Vegas lines; ffverse expected TDs; FTN charting via nflverse. Everything re-pulls every few hours. You can paste your own CSV in the data panels and tap Recompute.</p>
+      <p><b>Data:</b> nflverse rosters (active players only), weekly game logs, injury report and schedule with Vegas lines; ffverse expected TDs; FTN charting via nflverse. Everything re-pulls every few hours. Game status comes from ESPN's public scoreboard: live games move into a LIVE section at the top and refresh every minute with ESPN's live box score, and a finished game comes off the board (if the scoreboard can't be read, a game comes off 4½ hours after kickoff). <b>Live odds:</b> a player who has scored shows 100% and ✓ Scored; for everyone else, expected TDs are cut to the share of the game left, so 1 − e<sup>−λ × time left</sup>. Live projections are his stats so far plus his pre-game projection for the time left. You can paste your own CSV in the data panels and tap Recompute.</p>
     </div>
   </details>
 
   <p class="foot">Research and entertainment only. No guarantee of accuracy. If you bet, bet responsibly.</p>
 </div>
 
-<script src="/build.js?v=20261220a"></script>
-<script src="/scheme.js?v=20261220a"></script>
-<script src="/app.js?v=20261220a"></script>
+<script src="/build.js?v=20261220c"></script>
+<script src="/scheme.js?v=20261220c"></script>
+<script src="/app.js?v=20261220c"></script>
 </body>
 </html>

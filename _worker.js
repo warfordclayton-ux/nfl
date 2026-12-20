@@ -81,11 +81,92 @@ async function serveWx(request, ctx) {
   return res;
 }
 
+// /api/scores?season=2026&week=15&type=2 -> which of this week's games are under way or final,
+// from ESPN's public scoreboard; cached at the edge for a minute. Returns [{away, home, state, done}].
+const ESPN_FIX = { WSH: "WAS", JAC: "JAX", LA: "LAR" };
+async function serveScores(request, ctx) {
+  const u = new URL(request.url);
+  const season = u.searchParams.get("season") || "", week = u.searchParams.get("week") || "", type = u.searchParams.get("type") || "2";
+  if (!/^20\d\d$/.test(season) || !/^\d{1,2}$/.test(week) || !/^[1-3]$/.test(type)) return json({ ok: false, error: "bad scores request" }, 400);
+  const cache = caches.default;
+  const key = new Request(u.origin + "/__scores-cache/" + season + "-" + type + "-" + week);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const up = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=" + season + "&seasontype=" + type + "&week=" + week,
+    { headers: { "accept": "application/json" } });
+  if (!up.ok) return json({ ok: false, error: "scores upstream " + up.status }, 502);
+  const d = await up.json();
+  const tm = a => ESPN_FIX[a] || a;
+  const games = (d.events || []).map(ev => {
+    const c = (ev.competitions || [])[0] || {}, st = (ev.status && ev.status.type) || {};
+    const side = h => { const x = (c.competitors || []).find(t => t.homeAway === h); return x && x.team ? tm(String(x.team.abbreviation || "").toUpperCase()) : ""; };
+    const sc = h => { const x = (c.competitors || []).find(t => t.homeAway === h); return x && x.score != null ? Number(x.score) : null; };
+    const stt = c.status || ev.status || {};
+    return { id: String(ev.id || ""), away: side("away"), home: side("home"), state: st.state || "", done: !!st.completed,
+      period: stt.period || 0, clock: stt.displayClock || "", detail: st.shortDetail || "", as: sc("away"), hs: sc("home") };
+  }).filter(g => g.away && g.home);
+  const res = new Response(JSON.stringify({ ok: true, games }), { headers: { "content-type": "application/json",
+    "cache-control": "public, max-age=60", "access-control-allow-origin": "*", "x-data-fetched": new Date().toISOString() } });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
+// /api/live?event=<ESPN id> -> one game's box score so far: rushing and receiving lines per player,
+// plus quarter, clock and score. Cached at the edge for 30 seconds.
+async function serveLive(request, ctx) {
+  const u = new URL(request.url);
+  const ev = u.searchParams.get("event") || "";
+  if (!/^\d{6,12}$/.test(ev)) return json({ ok: false, error: "bad live request" }, 400);
+  const cache = caches.default;
+  const key = new Request(u.origin + "/__live-cache/" + ev);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const up = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=" + ev, { headers: { "accept": "application/json" } });
+  if (!up.ok) return json({ ok: false, error: "live upstream " + up.status }, 502);
+  const d = await up.json();
+  const tm = a => ESPN_FIX[a] || a;
+  const comp = ((d.header || {}).competitions || [])[0] || {}, st = comp.status || {};
+  const score = {};
+  (comp.competitors || []).forEach(t => { if (t.team) score[tm(String(t.team.abbreviation || "").toUpperCase())] = Number(t.score || 0); });
+  const players = {};
+  (((d.boxscore || {}).players) || []).forEach(side => {
+    const team = tm(String(((side.team || {}).abbreviation) || "").toUpperCase());
+    (side.statistics || []).forEach(cat => {
+      const kind = cat.name; if (kind !== "rushing" && kind !== "receiving") return;
+      const keys = (cat.keys || []).map(k => String(k)), labels = (cat.labels || []).map(l => String(l).toUpperCase());
+      const col = (k, l) => { let i = keys.indexOf(k); if (i < 0) i = labels.indexOf(l); return i; };
+      const ix = kind === "rushing" ? { n: col("rushingAttempts", "CAR"), y: col("rushingYards", "YDS"), t: col("rushingTouchdowns", "TD") }
+                                    : { n: col("receptions", "REC"), y: col("receivingYards", "YDS"), t: col("receivingTouchdowns", "TD"), g: col("receivingTargets", "TGTS") };
+      (cat.athletes || []).forEach(a => {
+        const nm = ((a.athlete || {}).displayName) || ""; if (!nm) return;
+        const v = i => { const x = i >= 0 ? parseFloat((a.stats || [])[i]) : 0; return isNaN(x) ? 0 : x; };
+        const p = players[team + "|" + nm] || (players[team + "|" + nm] = { team, name: nm, car: 0, ru: 0, rec: 0, ry: 0, tgt: 0, td: 0 });
+        if (kind === "rushing") { p.car = v(ix.n); p.ru = v(ix.y); p.td += v(ix.t); }
+        else { p.rec = v(ix.n); p.ry = v(ix.y); p.tgt = v(ix.g); p.td += v(ix.t); }
+      });
+    });
+  });
+  const out = { ok: true, state: ((st.type || {}).state) || "", done: !!((st.type || {}).completed), period: st.period || 0,
+    clock: st.displayClock || "", detail: ((st.type || {}).shortDetail) || "", score, players: Object.values(players) };
+  const res = new Response(JSON.stringify(out), { headers: { "content-type": "application/json",
+    "cache-control": "public, max-age=30", "access-control-allow-origin": "*", "x-data-fetched": new Date().toISOString() } });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
     if (path === "/api/wx") {
       try { return await serveWx(request, ctx); }
+      catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }
+    }
+    if (path === "/api/scores") {
+      try { return await serveScores(request, ctx); }
+      catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }
+    }
+    if (path === "/api/live") {
+      try { return await serveLive(request, ctx); }
       catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }
     }
     if (path === "/api/data") {

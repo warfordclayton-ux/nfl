@@ -97,7 +97,7 @@ function compute(pl,pos,info){
     volMult:volMult,rzMult:rzMult,formMult:formMult,defAllow:defAllow,funnel:d.funnel||0,rzDef:rzDef,
     tdMult:tdMult,funMult:funMult,rzMultD:rzMultD,schMult:schMult,sf:sf};
 }
-function american(p){ if(p<=0)return"—"; return p>=0.5?"-"+Math.round(p/(1-p)*100):"+"+Math.round((1-p)/p*100); }
+function american(p){ if(p<=0)return"—"; if(p>=0.999)return"cashed"; return p>=0.5?"-"+Math.round(p/(1-p)*100):"+"+Math.round((1-p)/p*100); }
 function probColor(p){ return p>=0.45?"var(--accent)":p>=0.33?"var(--sky)":p>=0.22?"var(--gold)":"var(--mut)"; }
 function matchup(dm){
   if(dm>=1.15) return {l:"SMASH matchup",c:"t-teal"};
@@ -134,8 +134,14 @@ function dropdown(p,c,x){
     +cell("Opponent",(x.ha||"vs")+" "+esc(p.opp),x.day?fmtDay(x.day):"")
     +cell("Team total",p.total,"Vegas")
     +cell("Status",p.tag==="OUT"?"Out":p.tag==="D"?"Doubtful":p.tag==="Q"?"Questionable":"Active")
-    +cell("Fair odds",american(c.prob),(1/c.prob).toFixed(2)+" dec")
+    +cell("Fair odds",american(c.prob),(c.prob>=0.999?"he scored":(1/c.prob).toFixed(2)+" dec"))
     +'</div></div>';
+  if(p._live){ var L=p._live, st=L.st;
+    var lg=(pos==="rb"?cell("Carries",st.car)+cell("Rush yds",st.ru):'')+cell("Catches",st.rec,st.tgt?"of "+st.tgt+" targets":"")+cell("Rec yds",st.ry)+cell("TDs",st.td)
+      +cell("Game left",Math.round(L.left*100)+"%",esc(qtrLabel(L.box)))+cell("TD odds at kickoff",pctS(c.preProb));
+    h+='<div class="blk"><h4>Live so far</h4><div class="grid">'+lg+'</div><p class="note">From ESPN\'s live box score, refreshed every minute. '
+      +(st.td?'He has scored, so his anytime TD has cashed.':'His TD odds now count only the time left: kickoff expected TDs × '+Math.round(L.left*100)+'% of the game left.')
+      +' Projections are what he has so far plus his pre-game projection for the time left.</p></div>'; }
   var pr=project(p,x);
   if(pr){
     var pg=pos==="rb"? cell("Rush yds",Math.round(pr.ru),"avg "+Math.round(x.rupg))+cell("Receptions",f1(pr.rec),"avg "+f1(x.recpg))+cell("Rec yds",Math.round(pr.ry),"avg "+Math.round(x.rypg))
@@ -244,6 +250,47 @@ function wxEffect(w){
   if(w.retract){ pass=1-(1-pass)/2; run=1+(run-1)/2; }   // roof may close: count half
   return {pass:pass,run:run,note:why.length?why.join(", ")+(w.retract?" (roof may close, half weight)":""):"no weather effect"};
 }
+// live game status from the scoreboard feed: SCORES[away|home] = {state:"pre"|"in"|"post", done}
+var SCORES=null, scoreTimer=null;
+function loadScores(){
+  if(!LIVE||!LIVE.meta) return;
+  var type=((LIVE.games&&LIVE.games[0]&&LIVE.games[0].type)||"REG")==="REG"?2:3;
+  fetch("/api/scores?season="+LIVE.meta.season+"&week="+LIVE.meta.week+"&type="+type)
+    .then(function(r){ return r.ok?r.json():null; })
+    .then(function(d){ if(!d||!d.ok) return null; var m={}; d.games.forEach(function(g){ m[g.away+"|"+g.home]=g; }); SCORES=m;
+      var live=d.games.filter(function(g){ return g.state==="in" && g.id; });
+      Object.keys(LIVEBOX).forEach(function(k){ if(!live.some(function(g){ return g.away+"|"+g.home===k; })) delete LIVEBOX[k]; });
+      return Promise.all(live.map(function(g){
+        return fetch("/api/live?event="+g.id).then(function(r){ return r.ok?r.json():null; })
+          .then(function(b){ if(b&&b.ok) LIVEBOX[g.away+"|"+g.home]=liveBox(b,g); }).catch(function(){});
+      })).then(function(){ return live.length; });
+    })
+    .then(function(n){ render(); clearTimeout(scoreTimer); scoreTimer=setTimeout(loadScores,n?60000:120000); })
+    .catch(function(){ clearTimeout(scoreTimer); scoreTimer=setTimeout(loadScores,120000); });
+}
+// live box score for one game: stats so far by player, and the share of the game left (0 to 1)
+var LIVEBOX={};
+function normName(n){ return (""+n).toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,"").replace(/[^a-z]/g,""); }
+function liveBox(b,g){
+  var per=b.period||g.period||0, m=/^(\d+):(\d\d)/.exec(b.clock||g.clock||""), clk=m?(+m[1])+(+m[2])/60:0;
+  var left=per<=0?60: per<=4? (4-per)*15+clk : clk;   // minutes left in the game (overtime counts only its own clock)
+  var ps={}; (b.players||[]).forEach(function(x){ ps[normName(x.name)+"|"+x.team]=x; ps["*"+normName(x.name)]=x; });
+  return { period:per, clock:b.clock||g.clock||"", detail:b.detail||g.detail||"", score:b.score||{}, players:ps, left:Math.max(0,Math.min(1,left/60)) };
+}
+function liveFor(p,x){
+  if(!x||!x.day) return null; var k=gameKeyFor(p,x).split("|"), lb=LIVEBOX[k[1]+"|"+k[2]]; if(!lb) return null;
+  var st=lb.players[normName(p.name)+"|"+p.team]||lb.players["*"+normName(p.name)]||{car:0,ru:0,rec:0,ry:0,tgt:0,td:0};
+  return { st:st, left:lb.left, box:lb };
+}
+function qtrLabel(lb){ if(/half/i.test(lb.detail)) return "Halftime"; if(lb.period>4) return "OT "+lb.clock; return "Q"+lb.period+" "+lb.clock; }
+// where a game stands: "final" (off the board), "live" (bottom of the list) or "" (still to come)
+var FINAL_CUTOFF=4.5*3600e3;   // used only if the scoreboard feed can't be read
+function gameState(day,away,home,time){
+  var sc=SCORES&&SCORES[away+"|"+home];
+  if(sc){ if(sc.done||sc.state==="post") return "final"; if(sc.state==="in") return "live"; return ""; }
+  var ko=kickoffMs(day,time); if(ko==null) return "";
+  var since=Date.now()-ko; return since>=FINAL_CUTOFF?"final":since>=0?"live":"";
+}
 function gameKeyFor(p,x){ var home=x.ha==="@"?p.opp:p.team, away=x.ha==="@"?p.team:p.opp; return (x.day||"")+"|"+away+"|"+home; }
 function project(p,x){
   if(!x||x.recpg==null) return null;
@@ -251,14 +298,21 @@ function project(p,x){
   var we=wxEffect(WX[gameKeyFor(p,x)]);
   var sch=(p._c&&p._c.schMult)?Math.pow(p._c.schMult,0.5):1;   // scheme fit, at half strength for yards
   var pass=Math.pow(x.dRec||1,0.6)*tot*we.pass*sch, run=Math.pow(x.dRush||1,0.6)*tot*we.run*sch;
-  return { rec:x.recpg*(1+(pass-1)*0.6), ry:x.rypg*pass, ru:x.rupg*run, we:we, tot:tot, sch:sch };
+  var out={ rec:x.recpg*(1+(pass-1)*0.6), ry:x.rypg*pass, ru:x.rupg*run, we:we, tot:tot, sch:sch };
+  if(p._live){ var L=p._live, st=L.st; out.pre={rec:out.rec,ry:out.ry,ru:out.ru};
+    out.rec=st.rec+out.rec*L.left; out.ry=st.ry+out.ry*L.left; out.ru=st.ru+out.ru*L.left; out.live=true; }
+  return out;
 }
 function f1(v){ return (Math.round(v*10)/10).toFixed(1); }
 function projLine(p,x){
   var pr=project(p,x); if(!pr) return "";
   var parts = p.pos==="rb" ? [Math.round(pr.ru)+' rush yds', f1(pr.rec)+' rec', Math.round(pr.ry)+' rec yds']
                            : [f1(pr.rec)+' rec', Math.round(pr.ry)+' yds'];
-  return '<div class="proj">Proj: '+parts.join(' · ')+'</div>';
+  var lv="";
+  if(p._live){ var st=p._live.st;
+    var now = p.pos==="rb" ? [st.ru+' rush yds', st.rec+' rec', st.ry+' rec yds'] : [st.rec+' rec', st.ry+' yds'];
+    lv='<div class="lvline"><b>Live</b> '+now.join(' · ')+(st.td?' · <b>'+st.td+' TD</b>':'')+'</div>'; }
+  return lv+'<div class="proj">'+(p._live?'Proj final: ':'Proj: ')+parts.join(' · ')+'</div>';
 }
 // round headshot with a ring; initials when the roster has no photo
 function avatar(p,x){
@@ -269,6 +323,7 @@ function row(p,i,info){
   var c=p._c, x=info[p.name+"|"+p.team]||{}, mg=matchup(c.defMult), key=p.pos+"|"+p.name+"|"+p.team;
   var inj = p.tag==="OUT"?'<span class="tg t-rose">OUT</span>':p.tag==="D"?'<span class="tg t-rose">DOUBTFUL</span>':p.tag==="Q"?'<span class="tg t-gold">'+(x.ina?'INACTIVE LAST GAME':'Q')+'</span>':"";
   if(x.missed && x.lastWk) inj+='<span class="tg t-gold">LAST PLAYED WK '+x.lastWk+'</span>';
+  if(p._live && p._live.st.td) inj='<span class="tg t-scored">✓ SCORED</span>'+inj;
   return '<details class="pc'+(i<15?' top15':'')+'" data-k="'+esc(key)+'"'+(openSet[key]?' open':'')+'>'
     +'<summary><span class="rank">'+(i+1)+'</span>'+avatar(p,x)
     +'<div class="mid"><div class="nm">'+esc(p.name)+'</div>'
@@ -289,7 +344,16 @@ function render(){
     parsePlayers(CSV[ps]||"",ps).forEach(function(p){ p.pos=ps; players.push(p); });
   });
   if(onlyActive) players=players.filter(function(p){return p.active;});
-  players.forEach(function(p){ p._c=compute(p,p.pos,info[p.name+"|"+p.team]); });
+  // finished games come off the board
+  var KOT={}; ((LIVE&&LIVE.games)||[]).forEach(function(gm){ KOT[gm.k]=gm.time||""; });
+  players=players.filter(function(p){ var x=info[p.name+"|"+p.team]; if(!x||!x.day) return true;
+    var k=gameKeyFor(p,x), pr=k.split("|"); return gameState(pr[0],pr[1],pr[2],KOT[k])!=="final"; });
+  players.forEach(function(p){ var x=info[p.name+"|"+p.team]; p._c=compute(p,p.pos,x);
+    // in a live game: a player who has scored is 100%; otherwise his expected TDs shrink with the time left
+    p._live=liveFor(p,x);
+    if(p._live){ var c=p._c; c.preProb=c.prob;
+      c.prob = p._live.st.td>0 ? 1 : 1-Math.exp(Math.log(Math.max(1e-6,1-c.prob))*p._live.left); }
+  });
   players.sort(function(a,b){
     if(sortMode==="matchup") return b._c.defMult-a._c.defMult || b._c.prob-a._c.prob;
     if(sortMode==="scheme") return b._c.schMult-a._c.schMult || b._c.prob-a._c.prob;
@@ -341,21 +405,26 @@ function gamesView(list,info,q){
   // next kickoff first; games already under way or over drop to the bottom
   var KO={}; ((LIVE&&LIVE.games)||[]).forEach(function(gm){ KO[gm.k]=gm.time||""; });
   var now=Date.now();
-  games.forEach(function(g){ g.time=KO[g.k]||""; g.ko=kickoffMs(g.day,g.time); g.past=g.ko!=null && g.ko<=now; });
+  games.forEach(function(g){ g.time=KO[g.k]||""; g.ko=kickoffMs(g.day,g.time); g.past=gameState(g.day,g.away,g.home,g.time)==="live"; g.lb=LIVEBOX[g.away+"|"+g.home]; });
   games.sort(function(a,b){
-    if(a.past!==b.past) return a.past?1:-1;
+    if(a.past!==b.past) return a.past?-1:1;   // live games first, in their own section
     var ka=a.ko==null?Infinity:a.ko, kb=b.ko==null?Infinity:b.ko;
     return (ka-kb) || (b.ps[0]._c.prob-a.ps[0]._c.prob);
   });
   var allShut=games.every(function(g){ return isShut(g.k); });
-  var html='<div class="sec"><span>'+games.length+(games.length===1?' game':' games')+' · next kickoff first</span>'
+  var nLive=games.filter(function(g){ return g.past; }).length, nNext=games.length-nLive;
+  var html='<div class="sec"><span>'+games.length+(games.length===1?' game':' games')+(nLive?' · '+nLive+' live':'')+'</span>'
     +(q?'<small>tap a player for data and values</small>':'<button class="allbtn" id="allBtn" type="button" data-all="'+(allShut?'open':'shut')+'">'+(allShut?'Expand all':'Collapse all')+'</button>')+'</div>';
-  games.forEach(function(g){
+  games.forEach(function(g,gi){
+    if(gi===0 && g.past) html+='<div class="sec livesec"><span><i class="dot"></i>Live</span><small>odds and projections update with the game</small></div>';
+    if(!g.past && (gi===0 || games[gi-1].past)) html+=(nLive?'<div class="sec"><span>Up next · next kickoff first</span><small>'+nNext+(nNext===1?' game':' games')+'</small></div>':'');
     var top=g.ps[0], gk=g.k;
     var tt=[g.away,g.home].map(function(t){ return g.tot[t]?t+' '+g.tot[t]:''; }).filter(Boolean).join(' · ');
     var first=q?g.ps:g.ps.slice(0,GAME_TOP), rest=q?[]:g.ps.slice(GAME_TOP);
-    html+='<div class="gcard'+(!q&&isShut(gk)?' shut':'')+'"><div class="ghead" data-g="'+esc(gk)+'" role="button" aria-label="Shrink or expand this game"><div class="mid"><div class="nm">'+esc(g.away)+' <i>@</i> '+esc(g.home)+'<span class="gtag">'+g.ps.length+' players</span></div>'
-      +'<div class="sub">'+(g.past?'<b class="kicked">'+(now-g.ko<4*3600e3?'In progress':'Played')+'</b> · ':'')+(g.day?fmtDay(g.day):'')+(g.time?' · '+fmtKick(g.time)+' ET':'')+(tt?' · '+tt:'')+'</div>'
+    var sc=g.lb? g.away+' '+(g.lb.score[g.away]||0)+' · '+g.home+' '+(g.lb.score[g.home]||0)+' · '+qtrLabel(g.lb) : '';
+    html+='<div class="gcard'+(g.past?' live':'')+(!q&&isShut(gk)?' shut':'')+'"><div class="ghead" data-g="'+esc(gk)+'" role="button" aria-label="Shrink or expand this game"><div class="mid"><div class="nm">'+esc(g.away)+' <i>@</i> '+esc(g.home)+'<span class="gtag">'+g.ps.length+' players</span></div>'
+      +(sc?'<div class="sub scline">'+esc(sc)+'</div>':'')
+      +'<div class="sub">'+(g.past&&!sc?'<b class="kicked">In progress</b> · ':'')+(g.day?fmtDay(g.day):'')+(g.time?' · '+fmtKick(g.time)+' ET':'')+(tt?' · '+tt:'')+'</div>'
       +wxLine(WX[gk])
       +'<div class="sub tp">Top pick: <b>'+esc(top.name)+'</b> '+top.pos.toUpperCase()+'</div></div>'
       +'<div class="best" style="color:'+probColor(top._c.prob)+'">'+Math.round(top._c.prob*100)+'%</div><span class="chev">›</span></div>'
@@ -599,6 +668,7 @@ function fetchLive(){
       loadData();
       setTitle(m.week,(d.games&&d.games[0]&&d.games[0].type)||"REG");
       loadWeather(d.games);
+      loadScores();
       // second pass: the two seasons before (game logs and history vs this opponent), then scheme data
       var rwP=fetch(dataUrl("rw",m.season)).then(function(r){ if(!r.ok) throw new Error("rw "+r.status); return r.text(); }).catch(function(){ return null; });
       Promise.all([(+m.season)-1,(+m.season)-2].map(function(y){ return getFile("stats",y).catch(function(){ return null; }); }).concat([rwP]))
