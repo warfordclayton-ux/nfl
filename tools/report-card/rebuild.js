@@ -15,13 +15,14 @@ const URLS = {
   ep: 'https://github.com/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_' + SEASON + '.csv'
 };
 async function get(u, optional) {
-  const r = await fetch(u, { redirect: 'follow' });
+  let r;
+  for (let i = 0; i < 3; i++) { try { r = await fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(120000) }); break; } catch (e) { if (i === 2) throw e; } }
   if (!r.ok) { if (optional) return ''; throw Error('download failed ' + r.status + ' ' + u); }
   return r.text();
 }
 (async () => {
   const raw = {};
-  for (const [k, u] of Object.entries(URLS)) raw[k] = await get(u, k === 'ep' || k === 'inj');
+  for (const [k, u] of Object.entries(URLS)) { raw[k] = await get(u, k === 'ep' || k === 'inj'); console.log('downloaded', k, raw[k].length); }
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const b0 = html.indexOf('<script id="builder"'), b1 = html.indexOf('>', b0) + 1, b2 = html.indexOf('self.onmessage', b1);
   const BUILD = new Function(html.slice(b1, b2) + '; return BUILD;')();
@@ -73,4 +74,5 @@ async function get(u, optional) {
   for (const w in out.weeks) out.weeks[w].players.sort((a, b) => b[4] - a[4]);
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log('wrote', OUT, Math.round(fs.statSync(OUT).size / 1024) + ' KB, weeks', Object.keys(out.weeks).join(','));
+  win.close(); process.exit(0);   // the page keeps live-score timers running, so stop here
 })().catch(e => { console.error(e); process.exit(1); });
