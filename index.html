@@ -1096,34 +1096,92 @@ dialog::backdrop{background:#020714ac;backdrop-filter:blur(5px);-webkit-backdrop
 @keyframes grain{to{background-position:-12px 60px}}
 @keyframes gsnow{to{background-position:20px 136px,-14px 95px}}
 @media(prefers-reduced-motion:reduce){.gbg>.gfx,.gameLink.gbg:before,.gbg.live:after,.wxfx{animation:none}}
+/* ---------- polish layer (Dec 21) ---------- */
+:root{--ease:cubic-bezier(.2,.8,.2,1);--hot5:#e5484d;--hot4:#f2913d;--hot3:#3a4a61;--hot2:#2f6aa8;--hot1:#1d4c86;--gold:#f5b942;--good:#3ccf8e;--bad:#ff6b6b}
+[data-theme="light"],.light{--hot3:#d7e0eb;--good:#13995b;--bad:#d64545}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+.pct,.num,.mobPrice,.rcNum b,.hv,.reportStats b,.gScore,.score,.rail .pct,table td,.metric b,.chance{font-variant-numeric:tabular-nums}
+button,a,.playerRow,.matchCard,.heatCell,.watchCard{-webkit-tap-highlight-color:transparent}
+button{transition:transform .12s var(--ease),background-color .2s,color .2s,border-color .2s,box-shadow .2s}
+button:active:not(:disabled){transform:scale(.97)}
+.playerRow{transition:background-color .18s}
+.playerRow:active{background:color-mix(in srgb,var(--blue) 8%,transparent)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:.4rem}
+.matchCard{transition:box-shadow .25s var(--ease),transform .25s var(--ease)}
+@media(hover:hover){.matchCard:hover{box-shadow:0 10px 30px -12px rgba(0,0,0,.55)}}
+img.photo{transition:opacity .35s var(--ease)}
+/* entrance when switching tabs */
+@keyframes enterUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+main.enter>*:not([aria-label="Weekly scoreboard"]){animation:enterUp .38s var(--ease) both}
+main.enter>*:nth-child(3){animation-delay:.04s}
+/* slim probability bar under each pick on phones */
+@media(max-width:40rem){
+ .rankline .chance{position:relative}
+ .rankline .track{display:block;width:3.9rem;height:.22rem;margin:.32rem auto 0;opacity:.9}
+ .rankline.done .track{display:none}
+}
+.track i{background:linear-gradient(90deg,var(--blue),color-mix(in srgb,var(--blue) 55%,#9be7ff))}
+/* status flags */
+.flag.chg{background:var(--gold);color:#1a1200;margin-right:.25rem;animation:pulseFlag 2.2s ease-in-out 3}
+@keyframes pulseFlag{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--gold) 35%,transparent)}}
+/* ---------- report card ---------- */
 .rcBars{margin:1rem 0}
-.rcRow{display:grid;grid-template-columns:6.5rem 1fr 5.5rem;gap:.75rem;align-items:center;padding:.5rem 0;border-top:1px solid var(--outline)}
-.rcLab b,.rcNum b{display:block}.rcLab small,.rcNum small{display:block;font-size:.75rem;color:var(--muted,#8aa)}
+.rcLegend{display:flex;gap:1.1rem;margin:.1rem 0 .4rem;font-size:.8rem;color:var(--muted)}
+.rcLegend span{display:inline-flex;align-items:center;gap:.4rem}
+.dot{width:.62rem;height:.62rem;border-radius:50%;display:inline-block}
+.dot.m,.rcM{background:linear-gradient(90deg,#3b8fe8,var(--blue))}
+.dot.a,.rcA{background:linear-gradient(90deg,#e8a524,var(--gold))}
+.rcRow{display:grid;grid-template-columns:6.4rem 1fr 5.4rem;gap:.8rem;align-items:center;padding:.62rem 0;border-top:1px solid var(--outline)}
+.rcLab b,.rcNum b{display:block;font-size:.98rem}
+.rcLab small,.rcNum small{display:block;font-size:.74rem;color:var(--muted);margin-top:.1rem}
 .rcNum{text-align:right}
-.rcTrack{position:relative;height:1.3rem;background:var(--raised);border-radius:.35rem;overflow:hidden}
-.rcTrack i{position:absolute;left:0;border-radius:.3rem}
-.rcM{top:0;height:55%;background:var(--blue,#3b82f6);opacity:.85}
-.rcA{bottom:0;height:45%;background:#f5b942}
-.rcWeek{margin:.5rem 0}.rcWeek summary{cursor:pointer;padding:.6rem .2rem}
-.negVal{color:#ef6b6b}
-@media(max-width:30rem){.rcRow{grid-template-columns:5rem 1fr 4.6rem;gap:.5rem}}
-.shareBar{display:inline-block;vertical-align:middle;width:3.2rem;height:.45rem;margin-right:.45rem;border-radius:1rem;background:linear-gradient(90deg,var(--blue,#3b82f6) var(--v),var(--raised) var(--v))}
-.flag.chg{background:#f5b942;color:#111;margin-right:.25rem}
-.heat{margin:.2rem 0 .6rem;display:grid;gap:.35rem;position:relative;z-index:1}
-.heatRow{display:grid;grid-template-columns:minmax(7.5rem,1.3fr) repeat(4,1fr);gap:.3rem;align-items:center}
-.heatLab{display:flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden}
-.heatLab img,.heatLab svg{width:1.1rem;height:1.1rem}
-.heatCell{display:flex;flex-direction:column;align-items:center;padding:.25rem 0;border-radius:.4rem;font-size:.85rem;font-weight:700;color:#fff;
- background:color-mix(in srgb,#e0452f calc(var(--h)*100%),#2c5aa0);text-shadow:0 1px 1px rgba(0,0,0,.35)}
-.heatCell b{font-size:.62rem;opacity:.85;letter-spacing:.04em}
-.heatKey{margin:0;font-size:.72rem;opacity:.7}
-@media(max-width:30rem){.heatRow{grid-template-columns:6.2rem repeat(4,1fr)}.heatLab{font-size:.72rem}}
-#shareView{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:1rem}
+.rcNum small.posVal{color:var(--good)}.rcNum small.negVal{color:var(--bad)}
+.rcTrack{position:relative;height:1.55rem;background:var(--raised);border-radius:.5rem;overflow:hidden}
+.rcTrack i{position:absolute;left:0;border-radius:0 .4rem .4rem 0;width:var(--w);transform-origin:left;animation:grow .7s var(--ease) both}
+.rcM{top:.22rem;height:.48rem}.rcA{bottom:.22rem;height:.48rem}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.rcWeek{margin:.45rem 0;border:1px solid var(--outline);border-radius:.8rem;background:var(--panel);overflow:hidden}
+.rcWeek summary{cursor:pointer;padding:.8rem 1rem;list-style:none;display:flex;align-items:center;gap:.4rem}
+.rcWeek summary::-webkit-details-marker{display:none}
+.rcWeek summary::after{content:'';margin-left:auto;width:.5rem;height:.5rem;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s}
+.rcWeek[open] summary::after{transform:rotate(-135deg)}
+.rcWeek .report{border:0;border-radius:0;margin:0}
+.negVal{color:var(--bad)}
+.skel{display:grid;grid-template-columns:repeat(2,1fr);gap:.65rem;margin:1rem 0}
+.skel.bars{grid-template-columns:1fr}
+.skel i{height:4.6rem;border-radius:.8rem;background:linear-gradient(100deg,var(--raised) 30%,color-mix(in srgb,var(--raised) 60%,var(--edge)) 50%,var(--raised) 70%);background-size:300% 100%;animation:shimmer 1.3s linear infinite}
+.skel.bars i{height:1.7rem}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+@media(max-width:30rem){.rcRow{grid-template-columns:5.1rem 1fr 4.5rem;gap:.55rem}}
+/* ---------- red zone share ---------- */
+.shareBar{display:inline-block;vertical-align:middle;width:3.2rem;height:.42rem;margin-right:.45rem;border-radius:1rem;background:linear-gradient(90deg,var(--blue) var(--v),var(--raised) var(--v))}
+/* ---------- defense heat map ---------- */
+.heat{margin:.25rem 0 .7rem;display:grid;gap:.4rem;position:relative;z-index:1}
+.heatRow{display:grid;grid-template-columns:minmax(7.3rem,1.3fr) repeat(4,1fr);gap:.32rem;align-items:stretch}
+.heatLab{display:flex;align-items:center;gap:.38rem;font-size:.79rem;font-weight:700;white-space:nowrap;overflow:hidden;color:var(--body)}
+.heatLab img{width:1.15rem;height:1.15rem}
+.heatCell{display:grid;justify-items:center;align-content:center;padding:.28rem 0 .24rem;border-radius:.55rem;color:#fff;line-height:1.1;
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:transform .15s var(--ease)}
+.heatCell b{font-size:.6rem;letter-spacing:.06em;opacity:.85}
+.heatCell .hv{font-size:.95rem;font-weight:800}
+.heatCell small{font-size:.58rem;opacity:.8;margin-top:.05rem}
+.t5{background:var(--hot5)}.t4{background:var(--hot4)}.t3{background:var(--hot3)}.t2{background:var(--hot2)}.t1{background:var(--hot1)}
+.heatCell.t3{color:var(--fg)}
+.heatCell.t4{color:#2a1400}
+.heatKey{margin:.1rem 0 0;font-size:.72rem;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem;align-items:center}
+.heatLegend{display:inline-flex;align-items:center;gap:.22rem}
+.heatLegend i{width:1rem;height:.5rem;border-radius:.2rem;display:inline-block}
+.heatLegend span{margin:0 .2rem}
+@media(max-width:30rem){.heatRow{grid-template-columns:6rem repeat(4,1fr)}.heatLab{font-size:.71rem}}
+/* ---------- share pick overlay ---------- */
+#shareView{position:fixed;inset:0;z-index:60;background:rgba(3,6,12,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center;padding:1rem;animation:fadeIn .2s ease both}
 #shareView[hidden]{display:none}
-.shareBox{background:var(--panel);border:1px solid var(--outline);border-radius:1rem;padding:1rem;max-width:min(92vw,26rem);display:grid;gap:.7rem}
-.shareBox img{width:100%;border-radius:.6rem;display:block}
+@keyframes fadeIn{from{opacity:0}}
+.shareBox{background:var(--panel);border:1px solid var(--outline);border-radius:1.1rem;padding:1rem;max-width:min(92vw,26rem);display:grid;gap:.75rem;box-shadow:0 30px 60px -20px rgba(0,0,0,.6);animation:enterUp .3s var(--ease) both}
+.shareBox img{width:100%;border-radius:.7rem;display:block}
 .shareBox .rowFlex{justify-content:space-between;gap:.5rem}
-.shareBox a.secondary{text-decoration:none;display:inline-flex;align-items:center;padding:.5rem .9rem}
+.shareBox a.secondary{text-decoration:none;display:inline-flex;align-items:center;padding:.55rem .95rem;border-radius:.6rem}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -2167,8 +2225,8 @@ function rebuild(){
    const changed=snapshot.injuryUpdates[x.id];p.tag=changed||(x.ina?'Q':'');p.active=!['OUT','D'].includes(p.tag)
   }
   if(!custom[ps]&&PREINJ.wk===LIVE.meta.season+'-'+LIVE.meta.week){
-   const before=p.tag||'',gi=PREINJ.m[p.team+'|'+nameKey(p.name)],seen=PREINJ.seen&&Object.keys(PREINJ.seen).some(k=>k.split('|').includes(p.team));
-   if(gi||seen){const t=gi?espnTag(gi.st):(before==='Q'&&!x.ina?'':before);
+   const before=p.tag||'',gi=PREINJ.m[p.team+'|'+nameKey(p.name)];
+   if(gi){const t=espnTag(gi.st);
     if(t!==before){p.tag=t;p.active=!['OUT','D'].includes(t);p.statusChange={from:before,to:t,part:gi?.part||'',at:gi?.at||0}}}
   }
   let g=byGame.get(gameKeyFor(p,x))||[...byGame.values()].find(g=>[g.away,g.home].includes(p.team)&&[g.away,g.home].includes(p.opp));
@@ -2352,9 +2410,10 @@ function defHeat(){
 function heatRow(off,def){
  const H=defHeat();if(!H.avg[def])return '';
  return `<div class="heatRow"><span class="heatLab">${logo(off)}${esc(off)} vs ${esc(def)} D</span>${['qb','rb','wr','te'].map(k=>{const r=H.rank[def][k],v=H.avg[def][k],t=1-(r-1)/Math.max(1,H.n-1);
-  return `<span class="heatCell" style="--h:${t.toFixed(2)}" title="${esc(team(def))} allow ${v.toFixed(2)} ${k.toUpperCase()} TDs per game, ${r}${['th','st','nd','rd'][r%10>3||[11,12,13].includes(r%100)?0:r%10]} most"><b>${k.toUpperCase()}</b>${v.toFixed(1)}</span>`}).join('')}</div>`
+  const tier=r<=6?5:r<=12?4:r<=20?3:r<=26?2:1,ord=r+['th','st','nd','rd'][r%10>3||[11,12,13].includes(r%100)?0:r%10];
+  return `<span class="heatCell t${tier}" title="${esc(team(def))} allow ${v.toFixed(2)} ${k.toUpperCase()} TDs per game, ${ord} most"><b>${k.toUpperCase()}</b><span class="hv">${v.toFixed(1)}</span><small>${ord}</small></span>`}).join('')}</div>`
 }
-function heatMap(g){return g.final?'':`<div class="heat" aria-label="Touchdowns allowed per game by each defense">${heatRow(g.away,g.home)}${heatRow(g.home,g.away)}<p class="heatKey">TDs allowed per game by position. Hotter colour means the defense gives up more.</p></div>`}
+function heatMap(g){return g.final?'':`<div class="heat" aria-label="Touchdowns allowed per game by each defense">${heatRow(g.away,g.home)}${heatRow(g.home,g.away)}<p class="heatKey"><span>TDs allowed per game, ranked of 32</span><span class="heatLegend"><span>Easiest</span><i class="t5"></i><i class="t4"></i><i class="t3"></i><i class="t2"></i><i class="t1"></i><span>Toughest</span></span></p></div>`}
 // Past weeks, the Tuesday recap and injury news
 function etWeekday(){return new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short'}).format(new Date())}
 function recapDay(){return etWeekday()==='Tue'||/[?&]recap\b/.test(location.search)}
@@ -2896,11 +2955,11 @@ function rcRows(){
  return rows
 }
 function calBars(pairs){
- return `<section class="report rcBars"><h3>Does each odds range hit?</h3><p class="hint">Blue is what the model said on average. Gold is how often those players actually scored.</p>${pairs.map(([l,rows])=>{let t=measure(rows);if(!t.n)return '';let m=Math.min(100,t.avg*100),a=Math.min(100,t.actual*100),gap=(t.actual-t.avg)*100;
-  return `<div class="rcRow"><div class="rcLab"><b>${esc(l)}</b><small>${t.n} picks</small></div><div class="rcTrack"><i class="rcM" style="width:${m}%"></i><i class="rcA" style="width:${a}%"></i></div><div class="rcNum"><b>${pct1(t.actual)}</b><small class="${Math.abs(gap)<3?'posVal':gap>0?'posVal':'negVal'}">${Math.abs(gap)<3?'on target':(gap>0?'+':'')+gap.toFixed(1)+' pts'}</small></div></div>`}).join('')}</section>`
+ return `<section class="report rcBars"><h3>Does each odds range hit?</h3><p class="rcLegend"><span><i class="dot m"></i>Model said</span><span><i class="dot a"></i>Actually scored</span></p>${pairs.map(([l,rows])=>{let t=measure(rows);if(!t.n)return '';let m=Math.min(100,t.avg*100),a=Math.min(100,t.actual*100),gap=(t.actual-t.avg)*100;
+  return `<div class="rcRow"><div class="rcLab"><b>${esc(l)}</b><small>${t.n} picks</small></div><div class="rcTrack"><i class="rcM" style="--w:${m}%"></i><i class="rcA" style="--w:${a}%"></i></div><div class="rcNum"><b>${pct1(t.actual)}</b><small class="${Math.abs(gap)<3?'posVal':gap>0?'posVal':'negVal'}">${Math.abs(gap)<3?'on target':(gap>0?'+':'')+gap.toFixed(1)+' pts'}</small></div></div>`}).join('')}</section>`
 }
 function reportPage(){
- const all=rcRows();if(!all)return `<div class="subhead"><h2>Model report card</h2></div>`+noData('Loading the season grades…');
+ const all=rcRows();if(!all)return `<div class="subhead"><h2>Model report card</h2></div><div class="skel"><i></i><i></i><i></i><i></i></div><div class="skel bars">${'<i></i>'.repeat(6)}</div>`;
  if(RC.failed&&!all.length)return `<div class="subhead"><h2>Model report card</h2></div>`+noData('The season grades could not load. Check your connection and open this tab again.');
  const pool=rcMode==='new'?all.filter(r=>r.fix!=null).map(r=>({...r,pre:r.fix})):all.map(r=>({...r,pre:r.raw}));
  const weeks=[...new Set(pool.map(r=>r.wk))].sort((a,b)=>a-b);
@@ -3228,8 +3287,9 @@ function clearFilters(){
 function navigate(k){
  if(viewGame){history.replaceState({},'',location.pathname+location.search);readRoute()}
  if(tab!==k||k==='board')clearFilters();
- tab=k;render();if(tab==='lines'&&lineAuto)pullLines();window.scrollTo(0,0)
+ tab=k;render();if(tab==='lines'&&lineAuto)pullLines();window.scrollTo(0,0);enterAnim()
 }
+function enterAnim(){const m=document.querySelector('main');if(!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');clearTimeout(enterAnim.t);enterAnim.t=setTimeout(()=>m.classList.remove('enter'),450)}
 function turn(n,focus=false){
  let i=spotList.findIndex(a=>a[0]===spotId);if(i<0)return;
  spotId=spotList[(i+n+spotList.length)%spotList.length][0];drawSpot();
