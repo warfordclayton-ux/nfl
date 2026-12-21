@@ -1,0 +1,32 @@
+name: Weekly report card
+# Every Tuesday morning, rebuild the TD Board's season report card from free nflverse data
+# and commit report-card.json. Cloudflare Pages redeploys the site from that commit.
+on:
+  schedule:
+    - cron: "0 14 * * 2"   # Tuesday 14:00 UTC (9 AM ET in winter)
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: report-card
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rebuild report card
+        working-directory: tools/report-card
+        run: |
+          npm install --no-audit --no-fund
+          node rebuild.js
+      - name: Commit if it changed
+        run: |
+          if git diff --quiet -- report-card.json; then echo "No change"; exit 0; fi
+          git config user.name "td-board-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add report-card.json
+          git commit -m "Weekly report card update"
+          git push

@@ -1891,6 +1891,7 @@ function parsePlayers(txt,pos){
 function factor(r,w){ return Math.pow(Math.max(0.05,r),w); }
 // Season calibration (Dec 21): maps the raw model chance to how often that chance actually scored in weeks 2-14,
 // counting listed players who did not play as no TD. Fitted on the rebuilt weeks; tested week by week on unseen weeks.
+const CAL_SINCE=Date.parse('2026-12-21T00:20:00Z');// picks saved after this already use the fix
 const CAL=[[0,0],[0.026,0.059],[0.072,0.123],[0.146,0.151],[0.247,0.237],[0.344,0.283],[0.444,0.34],[0.571,0.506],[0.744,0.662],[1,0.97]];
 function calib(p){if(!(p>0))return 0;for(let i=1;i<CAL.length;i++)if(p<=CAL[i][0]){const[a,b]=CAL[i-1],[c,d]=CAL[i];return b+(d-b)*(p-a)/(c-a)}return CAL[CAL.length-1][1]}
 function compute(pl,pos,info){
@@ -2951,7 +2952,7 @@ function rcRows(){
  let rows=[];
  for(const [w,o] of Object.entries(RC.weeks||{}))for(const p of o.players)rows.push({name:p[0],team:p[1],opp:p[2],pos:p[3].toLowerCase(),raw:p[4]/1000,fix:p[6]==null?null:p[6]/1000,pre:p[4]/1000,st:{td:Math.max(0,p[5])},dnp:p[5]<0,wk:+w,src:'rebuilt'});
  const seen=new Set(rows.map(r=>r.wk));
- for(const g of Object.values(ledger||{})){if(!g.closed||g.season!=RC.season||seen.has(+g.week))continue;for(const r of g.rows)if(r.st)rows.push({name:r.name,team:r.team,opp:r.team===g.home?g.away:g.home,pos:r.pos,raw:r.pre,fix:null,pre:r.pre,st:r.st,wk:+g.week,src:'saved'})}
+ for(const g of Object.values(ledger||{})){if(!g.closed||g.season!=RC.season||seen.has(+g.week))continue;for(const r of g.rows)if(r.st)rows.push({name:r.name,team:r.team,opp:r.team===g.home?g.away:g.home,pos:r.pos,raw:g.at>=CAL_SINCE?null:r.pre,fix:g.at>=CAL_SINCE?r.pre:null,pre:r.pre,st:r.st,wk:+g.week,src:'saved'})}
  return rows
 }
 function calBars(pairs){
@@ -2961,7 +2962,7 @@ function calBars(pairs){
 function reportPage(){
  const all=rcRows();if(!all)return `<div class="subhead"><h2>Model report card</h2></div><div class="skel"><i></i><i></i><i></i><i></i></div><div class="skel bars">${'<i></i>'.repeat(6)}</div>`;
  if(RC.failed&&!all.length)return `<div class="subhead"><h2>Model report card</h2></div>`+noData('The season grades could not load. Check your connection and open this tab again.');
- const pool=rcMode==='new'?all.filter(r=>r.fix!=null).map(r=>({...r,pre:r.fix})):all.map(r=>({...r,pre:r.raw}));
+ const pool=rcMode==='new'?all.filter(r=>r.fix!=null).map(r=>({...r,pre:r.fix})):all.filter(r=>r.raw!=null).map(r=>({...r,pre:r.raw}));
  const weeks=[...new Set(pool.map(r=>r.wk))].sort((a,b)=>a-b);
  if(rcWeek&&!weeks.includes(+rcWeek))rcWeek='';
  const rows=pool.filter(r=>(!rcWeek||r.wk==rcWeek)&&(!rcPos||r.pos===rcPos));

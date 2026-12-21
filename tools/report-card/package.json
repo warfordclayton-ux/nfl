@@ -1,0 +1,1 @@
+{ "name": "td-board-report-card", "private": true, "description": "Weekly report card rebuild for the TD Board", "dependencies": { "jsdom": "^24.0.0" } }
