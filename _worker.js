@@ -158,8 +158,19 @@ async function serveLive(request, ctx) {
       });
     });
   });
+  // game-day injury list from the same summary: skill players only, trimmed to status and body part
+  const inj = [];
+  (d.injuries || []).forEach(side => {
+    const team = tm(String(((side.team || {}).abbreviation) || "").toUpperCase());
+    (side.injuries || []).forEach(i => {
+      const a = i.athlete || {}, pos = String(((a.position || {}).abbreviation) || "").toUpperCase();
+      if (!/^(QB|RB|WR|TE|FB)$/.test(pos) || !a.displayName) return;
+      inj.push({ team, name: String(a.displayName).slice(0, 60), pos, status: String(i.status || ((i.type || {}).description) || "").slice(0, 30),
+        part: String(((i.details || {}).type) || "").slice(0, 30), date: String(i.date || "").slice(0, 20) });
+    });
+  });
   const out = { ok: true, state: ((st.type || {}).state) || "", done: !!((st.type || {}).completed), period: st.period || 0,
-    clock: st.displayClock || "", detail: ((st.type || {}).shortDetail) || "", score, players: Object.values(players) };
+    clock: st.displayClock || "", detail: ((st.type || {}).shortDetail) || "", score, players: Object.values(players), inj };
   const res = new Response(JSON.stringify(out), { headers: { "content-type": "application/json",
     "cache-control": "public, max-age=30", "access-control-allow-origin": "*", "x-data-fetched": new Date().toISOString() } });
   ctx.waitUntil(cache.put(key, res.clone()));
@@ -256,6 +267,9 @@ export default {
       try { return await serveData(request, ctx); }
       catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }
     }
-    return env.ASSETS.fetch(request);
+    const res = await env.ASSETS.fetch(request);
+    // pictures have their content hash in the file name, so phones can keep them for a month
+    if (path.startsWith("/img/") && res.ok) { const r = new Response(res.body, res); r.headers.set("cache-control", "public, max-age=2592000, immutable"); return r; }
+    return res;
   }
 };
