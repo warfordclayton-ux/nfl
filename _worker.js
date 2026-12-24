@@ -244,10 +244,12 @@ async function probeProps(request) {
   const u = new URL(request.url), ev = u.searchParams.get("event") || "";
   if (!/^\d{6,12}$/.test(ev)) return json({ ok: false, error: "bad event" }, 400);
   const base = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/" + ev + "/competitions/" + ev + "/odds";
-  const get = async url => { const r = await fetch(url, { headers: { accept: "application/json" } }); return { status: r.status, body: r.ok ? await r.json() : null }; };
+  const get = async url => { const r = await fetch(url, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15" } }); let t = ""; try { t = await r.text(); } catch {} let body = null; try { body = JSON.parse(t); } catch {} return { status: r.status, body, text: body ? "" : t.slice(0, 300) }; };
   const odds = await get(base + "?limit=50");
   const items = ((odds.body && odds.body.items) || []).map(o => ({ id: o.provider && o.provider.id, name: o.provider && o.provider.name, ref: o.$ref }));
-  const out = { ok: true, oddsStatus: odds.status, providers: items, props: {} };
+  const out = { ok: true, oddsStatus: odds.status, oddsText: odds.text, providers: items, props: {} };
+  const s = await get("https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=" + ev);
+  out.summaryStatus = s.status; out.summaryKeys = s.body ? Object.keys(s.body) : []; out.pick = s.body && s.body.pickcenter ? s.body.pickcenter.map(x => x.provider) : null;
   for (const it of items.slice(0, 6)) {
     if (!it.id) continue;
     const pb = await get(base + "/" + it.id + "/propBets?limit=1000");
