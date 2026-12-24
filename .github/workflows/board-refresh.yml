@@ -1,0 +1,30 @@
+name: Daily board refresh
+# Every morning, rebuild the board snapshot that's embedded in index.html from free nflverse data,
+# so a first visit opens on the current week right away. Cloudflare Pages redeploys from the commit.
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 11:00 UTC (6 AM ET in winter)
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: board-commits
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rebuild the embedded board snapshot
+        run: node tools/seed/refresh.js
+      - name: Commit if it changed
+        run: |
+          if git diff --quiet -- index.html; then echo "No change"; exit 0; fi
+          git config user.name "td-board-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Daily board refresh"
+          git pull --rebase origin main
+          git push
