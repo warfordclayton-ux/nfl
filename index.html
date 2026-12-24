@@ -3298,7 +3298,7 @@ function gapMeter(p,bl){
 }
 function edgeRow(p){
  const bl=bestLine(p),active=Object.keys(books).filter(b=>lineFor(p,b)),shown=Object.keys(books).filter(b=>b!=='Caesars'||lineFor(p,b));
- const chips=shown.map(b=>{const l=lineFor(p,b),top=l&&bl&&l.v===bl.v&&active.length>1;return `<button class="bookChip${top?' best':''}${l?'':' empty'}" data-book="${b}" data-entry="${esc(p.key)}" aria-label="${esc(b+' odds for '+p.name+(l?', '+printLine(l.v):', add a price')+(top?', best price':''))}"><span>${bookShort[b]}${top?' · Best':''}</span><b>${l?printLine(l.v):'+'}</b>${l?.source==='Manual'?'<i>Manual</i>':''}</button>`}).join('');
+ const chips=shown.map(b=>{const l=lineFor(p,b),top=l&&bl&&l.v===bl.v&&active.some(x=>lineFor(p,x).v<bl.v);return `<button class="bookChip${top?' best':''}${l?'':' empty'}" data-book="${b}" data-entry="${esc(p.key)}" aria-label="${esc(b+' odds for '+p.name+(l?', '+printLine(l.v):', add a price')+(top?', best price':''))}"><span>${bookShort[b]}${top?' · Best':''}</span><b>${l?printLine(l.v):'+'}</b>${l?.source==='Manual'?'<i>Manual</i>':''}</button>`}).join('');
  return `<article class="edgeRow" style="--team:${toneOf(p.team)}"><div class="edgeTop">${miniPerson(p)}<div class="edgeModel"><b>${pct1(preProb(p))}</b><small>${american(preProb(p))} fair</small></div></div><div class="bookChips">${chips}</div>${bl?gapMeter(p,bl):'<p class="hint mNone">No book price yet. Tap a book to add one.</p>'}</article>`
 }
 function oddsTable(){
@@ -3317,7 +3317,7 @@ function linesPage(){
  if(!['gap','prob','watch'].includes(lineSort))lineSort='gap';
  let n=0,used=new Set();for(const p of allPlayers)if(canPrice(p))for(const b of Object.keys(books))if(lineFor(p,b)){n++;used.add(b)}
  let t=feedStamp(),when=t?(dayET(t)===dayET()?fmtTime(t)+' ET':new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/New_York'})):'';
- let summary=n?`${n} lines from ${used.size} book${used.size>1?'s':''}${when?' · updated '+when:''}`:service.odds?'No lines yet. Tap Fetch lines.':'Add prices by hand';
+ let summary=n?`${n} lines · ${used.size} book${used.size>1?'s':''}${when?' · '+when:''}`:service.odds?'No lines yet. Tap Fetch lines.':'Add prices by hand';
  let warn=lineStatus&&/unavailable|Check|Enter|No new/.test(lineStatus);
  return `<div class="rowFlex stageHead oddsHead"><div><h1>Sportsbook comparison</h1><p class="hint">Pregame anytime TD · best price across books</p></div><div class="optionRow">${service.odds?`<button class="primary" data-fetchlines ${requesting?'disabled':''}>${requesting?'Updating…':'Fetch lines'}</button>`:''}<button class="secondary" data-entry="bulk">Paste lines</button></div></div>
  <details class="explain oddsInfo"><summary><span class="liveDot ${t?'on':''}"></span>${esc(summary)}<span class="more">How it works</span></summary>
