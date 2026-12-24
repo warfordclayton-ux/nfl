@@ -266,9 +266,10 @@ async function serveOdds(request, env, ctx) {
     return val;
   };
   // the events list costs no credits
+  let evErr = "";
   const events = await cached("events", 3600, async () => {
-    const r = await fetch(ODDS_BASE + "/events?dateFormat=iso&apiKey=" + encodeURIComponent(key));
-    if (!r.ok) return null;
+    const r = await fetch(ODDS_BASE + "/events?dateFormat=iso&apiKey=" + encodeURIComponent(key.trim()));
+    if (!r.ok) { let m = ""; try { m = String((await r.json()).message || "").slice(0, 120); } catch {} evErr = "events " + r.status + (m ? ": " + m : ""); return null; }
     return (await r.json()).map(e => ({ id: e.id, home: e.home_team, away: e.away_team, kick: e.commence_time }));
   }) || [];
   const now = Date.now();
@@ -280,7 +281,7 @@ async function serveOdds(request, env, ctx) {
     if (!home || !away) continue;
     const odds = await cached("event-" + e.id, 8 * 3600, async () => {
       if (left != null && left < 25) { note.push("credits low"); return null; }
-      const r = await fetch(ODDS_BASE + "/events/" + e.id + "/odds?regions=us&markets=player_anytime_td&oddsFormat=american&bookmakers=" + ODDS_BOOKS + "&apiKey=" + encodeURIComponent(key));
+      const r = await fetch(ODDS_BASE + "/events/" + e.id + "/odds?regions=us&markets=player_anytime_td&oddsFormat=american&bookmakers=" + ODDS_BOOKS + "&apiKey=" + encodeURIComponent(key.trim()));
       const rem = Number(r.headers.get("x-requests-remaining"));
       if (Number.isFinite(rem)) { left = rem; ctx.waitUntil(cache.put(new Request(origin + "/__odds-cache/left"), new Response(JSON.stringify(rem), { headers: { "content-type": "application/json", "cache-control": "public, max-age=600" } }))); }
       if (!r.ok) { note.push("upstream " + r.status); return null; }
@@ -295,7 +296,8 @@ async function serveOdds(request, env, ctx) {
       }
     }
   }
-  return new Response(JSON.stringify({ ok: true, lines, games: soon.length, creditsLeft: left, note }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  if (evErr) note.push(evErr);
+  return new Response(JSON.stringify({ ok: true, lines, games: soon.length, events: events.length, creditsLeft: left, note }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 
 export default {
