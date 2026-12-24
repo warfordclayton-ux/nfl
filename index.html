@@ -2609,9 +2609,10 @@ function newsStampText(){return newsAt?'Updated '+new Date(newsAt).toLocaleTimeS
 function drawNewsFeed(){const el=$('newsFeed');if(!el){drawWeeks();return}el.innerHTML=newsFeed(12,newsFilter);const s=$('newsStamp');if(s)s.textContent=newsStampText()}
 function newsTick(){clearTimeout(newsTimer);if(tab==='weeks'&&!viewGame&&!document.hidden){fetchNews(true);newsTimer=setTimeout(newsTick,25000)}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)newsTick()});
-let xLoaded=false;
+let xLoaded=false,xShown=false;
+function xCheck(){const w=document.getElementById('xWrap');if(!w)return;const ok=[...w.querySelectorAll('iframe')].some(f=>f.offsetHeight>120);if(ok){xShown=true;w.hidden=false}}
 function loadXEmbeds(){
- const go=()=>{try{window.twttr?.widgets?.load(document.getElementById('xFeeds'))}catch{}};
+ const go=()=>{const w=document.getElementById('xWrap');if(w)w.hidden=false;try{window.twttr?.widgets?.load(document.getElementById('xFeeds')).then(()=>{setTimeout(()=>{xCheck();const v=document.getElementById('xWrap');if(v&&!xShown)v.hidden=true},2500)})}catch{if(w&&!xShown)w.hidden=true}};
  if(xLoaded){go();return}xLoaded=true;
  const s=document.createElement('script');s.src='https://platform.twitter.com/widgets.js';s.async=true;s.charset='utf-8';s.onload=go;document.head.appendChild(s);
 }
@@ -2628,7 +2629,7 @@ function drawWeeks(){
  if(!ws.length){$('list').innerHTML=`<div class="panel empty">${ico('calendar')}<h2>Loading past weeks</h2><p>The season data is still loading. This fills in once the model update finishes.</p></div>`;return}
  let open=$('list').querySelectorAll('details[open]').length?new Set(Array.from($('list').querySelectorAll('details[open]'),d=>d.dataset.week)):new Set([String(ws[0])]);
  let html=`<div class="insiders"><a class="insider" href="https://x.com/AdamSchefter" target="_blank" rel="noopener noreferrer"><span class="xBadge">X</span><span><b>Adam Schefter</b><small>@AdamSchefter · ESPN</small></span><span class="go">Open feed ${ico('right')}</span></a><a class="insider" href="https://x.com/RapSheet" target="_blank" rel="noopener noreferrer"><span class="xBadge">X</span><span><b>Ian Rapoport</b><small>@RapSheet · NFL Network</small></span><span class="go">Open feed ${ico('right')}</span></a></div>
- <h2 class="groupTitle">On X</h2><div class="xFeeds" id="xFeeds">${xFeedBox('AdamSchefter','Adam Schefter')}${xFeedBox('RapSheet','Ian Rapoport')}</div><p class="hint">X shows these feeds itself. If one stays blank, sign in to X in this browser or tap Open feed above. X refreshes them on its own.</p>
+ <div id="xWrap" ${xShown?'':'hidden'}><h2 class="groupTitle">On X</h2><div class="xFeeds" id="xFeeds">${xFeedBox('AdamSchefter','Adam Schefter')}${xFeedBox('RapSheet','Ian Rapoport')}</div><p class="hint">Posts shown by X itself, which refreshes them on its own.</p></div>
  <div class="newsHead"><h2 class="groupTitle">Latest news</h2>${tabsOf('newsf',[['all','All'],['inj','Injuries'],['sch','Schefter']],newsFilter)}</div><p class="hint" id="newsStamp">${newsStampText()}</p><div class="panel news" id="newsFeed">${newsFeed(12,newsFilter)}</div><p class="hint">Stories from ESPN's NFL feed, with Adam Schefter's reports marked.</p>
  <h2 class="groupTitle">Past weeks</h2><p class="hint">Final scores, every anytime TD scorer and each week's top games.</p>`;
  for(const w of ws){let W=LIVE.archive[w],cur=w===(LIVE.slateWeek||LIVE.meta.week);
