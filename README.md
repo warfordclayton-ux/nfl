@@ -59,6 +59,19 @@ the public release files.
 - Scheme data needs a browser that can unzip (DecompressionStream: Safari 16.4+, current Chrome). Older browsers keep scheme neutral.
 - nflverse updates game logs overnight after games, so Sunday's numbers show up Monday morning.
 
+## Holiday theme
+
+From Dec 24 to Dec 26 (Eastern time) the board dresses up for Christmas on its own: snowfall (the ❄️ button turns it off),
+lights under the header, a Christmas Day slate card with a kickoff countdown, Santa's list (nice list, stocking stuffers,
+lump of coal), a gift-wrapped top pick and a celebration when a player scores while the page is open. Add `?xmas=1` to the
+address to preview it any day, or `?xmas=0` to switch it off. It lives in the `xmas-js` script and the XMAS-START CSS block.
+
+## Daily refresh
+
+`.github/workflows/board-refresh.yml` runs `tools/seed/refresh.js` every morning (11:00 UTC). It runs the page's own builder
+on free nflverse data and saves the result as the snapshot inside `index.html`, so a first visit opens on the current week
+instead of waiting for the browser to rebuild. The weekly report card job (`report-card.yml`) is unchanged.
+
 ## Disclaimer
 
 For research and entertainment only. No guarantee of accuracy. If you bet, bet
