@@ -239,6 +239,65 @@ async function serveNews(request, ctx) {
   return res;
 }
 
+// /td-plus/config and /td-plus/odds -> anytime TD lines from The Odds API (the-odds-api.com).
+// The key lives only in the ODDS_API_KEY secret of the Cloudflare Pages project; it never reaches the page.
+// Free plan = 500 credits a month and one game's anytime TD market costs 1 credit, so each game is
+// fetched only inside 48 hours of kickoff and kept at the edge for 8 hours, and pulls stop below 25 credits left.
+const ODDS_TEAMS = { "Arizona Cardinals":"ARI","Atlanta Falcons":"ATL","Baltimore Ravens":"BAL","Buffalo Bills":"BUF","Carolina Panthers":"CAR",
+  "Chicago Bears":"CHI","Cincinnati Bengals":"CIN","Cleveland Browns":"CLE","Dallas Cowboys":"DAL","Denver Broncos":"DEN","Detroit Lions":"DET",
+  "Green Bay Packers":"GB","Houston Texans":"HOU","Indianapolis Colts":"IND","Jacksonville Jaguars":"JAX","Kansas City Chiefs":"KC",
+  "Las Vegas Raiders":"LV","Los Angeles Chargers":"LAC","Los Angeles Rams":"LAR","Miami Dolphins":"MIA","Minnesota Vikings":"MIN",
+  "New England Patriots":"NE","New Orleans Saints":"NO","New York Giants":"NYG","New York Jets":"NYJ","Philadelphia Eagles":"PHI",
+  "Pittsburgh Steelers":"PIT","San Francisco 49ers":"SF","Seattle Seahawks":"SEA","Tampa Bay Buccaneers":"TB","Tennessee Titans":"TEN",
+  "Washington Commanders":"WAS" };
+const ODDS_BOOKS = "fanduel,draftkings,betmgm,williamhill_us";
+const ODDS_BASE = "https://api.the-odds-api.com/v4/sports/americanfootball_nfl";
+
+async function serveOdds(request, env, ctx) {
+  const key = env.ODDS_API_KEY;
+  if (!key) return json({ ok: false, error: "odds feed not set up" }, 404);
+  const origin = new URL(request.url).origin, cache = caches.default;
+  const cached = async (name, ttl, make) => {
+    const k = new Request(origin + "/__odds-cache/" + name);
+    const hit = await cache.match(k);
+    if (hit) return hit.json();
+    const val = await make();
+    if (val != null) ctx.waitUntil(cache.put(k, new Response(JSON.stringify(val), { headers: { "content-type": "application/json", "cache-control": "public, max-age=" + ttl } })));
+    return val;
+  };
+  // the events list costs no credits
+  const events = await cached("events", 3600, async () => {
+    const r = await fetch(ODDS_BASE + "/events?dateFormat=iso&apiKey=" + encodeURIComponent(key));
+    if (!r.ok) return null;
+    return (await r.json()).map(e => ({ id: e.id, home: e.home_team, away: e.away_team, kick: e.commence_time }));
+  }) || [];
+  const now = Date.now();
+  const soon = events.filter(e => { const t = Date.parse(e.kick); return t > now && t - now < 48 * 3600000; });
+  let left = (await cached("left", 600, async () => null)) ;
+  const lines = [], note = [];
+  for (const e of soon) {
+    const home = ODDS_TEAMS[e.home], away = ODDS_TEAMS[e.away];
+    if (!home || !away) continue;
+    const odds = await cached("event-" + e.id, 8 * 3600, async () => {
+      if (left != null && left < 25) { note.push("credits low"); return null; }
+      const r = await fetch(ODDS_BASE + "/events/" + e.id + "/odds?regions=us&markets=player_anytime_td&oddsFormat=american&bookmakers=" + ODDS_BOOKS + "&apiKey=" + encodeURIComponent(key));
+      const rem = Number(r.headers.get("x-requests-remaining"));
+      if (Number.isFinite(rem)) { left = rem; ctx.waitUntil(cache.put(new Request(origin + "/__odds-cache/left"), new Response(JSON.stringify(rem), { headers: { "content-type": "application/json", "cache-control": "public, max-age=600" } }))); }
+      if (!r.ok) { note.push("upstream " + r.status); return null; }
+      return r.json();
+    });
+    for (const b of (odds && odds.bookmakers) || []) for (const m of b.markets || []) {
+      if (m.key !== "player_anytime_td") continue;
+      for (const o of m.outcomes || []) {
+        const yes = /^yes$/i.test(o.name || ""), name = yes ? o.description : (/^no$/i.test(o.name || "") ? "" : (o.description || o.name));
+        if (!name || o.price == null) continue;
+        lines.push({ book: b.key, price: String(o.price), updated: m.last_update || b.last_update, home, away, kick: e.kick, name });
+      }
+    }
+  }
+  return new Response(JSON.stringify({ ok: true, lines, games: soon.length, creditsLeft: left, note }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
@@ -253,6 +312,11 @@ export default {
     if (path === "/api/game") {
       try { return await serveGame(request, ctx); }
       catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
+    }
+    if (path === "/td-plus/config") return json({ odds: !!env.ODDS_API_KEY, open: true });
+    if (path === "/td-plus/odds") {
+      try { return await serveOdds(request, env, ctx); }
+      catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }
     }
     if (path.startsWith("/td-plus/")) return json({ ok: false, error: "optional server not set up" }, 404);
     if (path === "/api/news") {

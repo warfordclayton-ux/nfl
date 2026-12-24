@@ -3157,8 +3157,8 @@ function researchPage(){
 }
 
 let oddsCode='';
-const books={FanDuel:'fanduel',DraftKings:'draftkings',BetMGM:'betmgm'};
-let book=parseStore('tdBook','FanDuel'),lines=parseStore('tdLines2',{}),lineSort='gap',lineGame='',lineSearch='',lineStatus='',requesting=false,service={},lineAuto=parseStore('tdAutoOdds',false);
+const books={FanDuel:'fanduel',DraftKings:'draftkings',BetMGM:'betmgm',Caesars:'williamhill_us'};
+let book=parseStore('tdBook','FanDuel'),lines=parseStore('tdLines2',{}),lineSort='gap',lineGame='',lineSearch='',lineStatus='',requesting=false,service={},lineAuto=parseStore('tdAutoOdds',true);
 if(!Object.hasOwn(books,book))book='FanDuel';
 const canPrice=p=>p.active&&!p.g.live&&curGameStatus(p.g)==='pre'&&Number.isFinite(p.g.ko)&&p.g.ko>Date.now();
 const priceKey=(p,b=book)=>p.g.k+'|'+p.key+'|'+b;
@@ -3254,13 +3254,13 @@ function linesPage(){
  let n=allPlayers.filter(p=>canPrice(p)&&lineFor(p)).length;
  return `<div class="rowFlex stageHead"><div><h1>Sportsbook comparison</h1><p class="hint">Pregame anytime TD · ${n} ${esc(book)} lines</p></div><div class="optionRow">${selectBox('book','Sportsbook',Object.keys(books).map(b=>[b,b]),book)}<button class="secondary" data-entry="bulk">Paste lines</button>${service.odds?`<button class="primary" data-fetchlines ${requesting?'disabled':''}>${requesting?'Updating…':'Fetch lines'}</button>`:''}</div></div>
  <div class="explain"><p>${service.odds?'Updates come from The Odds API. Manual lines take priority.':'Add a price next to a player or paste a list. Automatic odds aren’t connected.'} ${book==='FanDuel'?`<a href="${cash}" target="_blank" rel="noopener noreferrer">View FanDuel NFL ↗</a>`:''}</p><p class="hint">Gap is the model chance minus the implied chance in percentage points. Color marks differences of at least 5 points. Prices include the book’s margin and can change.</p>
- ${service.odds?`${!paired&&!oddsCode?'<input type="password" autocomplete="off" id="oddsCode" placeholder="Board pairing code" aria-label="Odds pairing code">':''}<label class="hint"><input type="checkbox" id="lineAuto" ${lineAuto?'checked':''}> Refresh every 15 minutes while Odds is open</label>`:''}${lineStatus?`<p class="hint">${esc(lineStatus)}</p>`:''}</div>
+ ${service.odds?`${!service.open&&!paired&&!oddsCode?'<input type="password" autocomplete="off" id="oddsCode" placeholder="Board pairing code" aria-label="Odds pairing code">':''}<label class="hint"><input type="checkbox" id="lineAuto" ${lineAuto?'checked':''}> Refresh every 15 minutes while Odds is open</label>`:''}${lineStatus?`<p class="hint">${esc(lineStatus)}</p>`:''}</div>
  <div class="optionRow subhead"><input type="search" id="lineSearch" placeholder="Search players or teams" aria-label="Search odds" value="${esc(lineSearch)}">${selectBox('lineGame','Filter odds by game',[['','All games'],...pending.map(g=>[g.k,g.away+' @ '+g.home])],lineGame)}${selectBox('lineSort','Order odds',[['gap','Largest gap'],['cross','Compare books'],['prob','TD chance'],['priced','Entered lines'],['watch','Watchlist']],lineSort)}</div><div class="report" id="oddsList">${oddsTable()}</div>`
 }
 async function pullLines(){
  if(!service.odds||requesting)return;
  oddsCode=$('oddsCode')?.value?.trim()||oddsCode;
- if(!paired&&!oddsCode){lineStatus='Enter the pairing code to fetch lines.';drawStudio();return}
+ if(!service.open&&!paired&&!oddsCode){lineStatus='Enter the pairing code to fetch lines.';drawStudio();return}
  requesting=true;drawStudio();
  try{
   let r=await fetch('/td-plus/odds',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(paired||{code:oddsCode})});
