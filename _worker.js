@@ -315,6 +315,11 @@ export default {
       try { return await serveGame(request, ctx); }
       catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
     }
+    if (!env.ODDS_API_KEY && new URL(request.url).hostname.endsWith(".pages.dev") && (path === "/td-plus/config" || path === "/td-plus/odds")) {
+      // PREVIEW-ONLY TEST HOOK (not for main): borrow production's odds so the preview can be checked with real lines.
+      const r = await fetch("https://nfl.cwlanekeeper.us" + path, { method: request.method, headers: { "Content-Type": "application/json" }, body: request.method === "POST" ? "{}" : undefined });
+      return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
     if (path === "/td-plus/config") return json({ odds: !!env.ODDS_API_KEY, open: true });
     if (path === "/td-plus/odds") {
       try { return await serveOdds(request, env, ctx); }
