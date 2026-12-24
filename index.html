@@ -1223,7 +1223,6 @@ html.xmas #spot{border:2px solid var(--xGold);box-shadow:0 0 0 1px #00000040,0 0
 html.xmas #spot .eyebrow{color:var(--xGold)}
 html.xmas .spotData>div:first-child b{color:var(--xGold);text-shadow:0 0 14px #ffd16688}
 .xBow{position:absolute;top:-4px;right:12px;width:64px;height:52px;z-index:3;pointer-events:none;filter:drop-shadow(0 3px 4px #0008)}
-.xRibbon{position:absolute;top:0;bottom:0;right:44px;width:16px;z-index:2;pointer-events:none;background:linear-gradient(90deg,#b8860b,#ffe08a 45%,#d4a017 55%,#b8860b);opacity:.92;box-shadow:0 0 6px #0006}
 .xCap{position:absolute;left:-1px;right:-1px;top:-1px;height:13px;z-index:4;pointer-events:none;border-radius:1rem 1rem 0 0;
  background:radial-gradient(circle at 9px 0,var(--xSnow) 8.5px,transparent 9.5px) 0 0/22px 13px repeat-x,radial-gradient(circle at 3px 4px,var(--xSnow) 3px,transparent 3.5px) 7px 6px/37px 13px repeat-x;filter:drop-shadow(0 2px 2px #0005);opacity:.95}
 html.xmas #slate,html.xmas .board,html.xmas #xmas{position:relative}
@@ -3726,7 +3725,7 @@ boot();
  const q=new URLSearchParams(location.search).get('xmas');
  const etDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const inSeason=()=>{const md=etDay().slice(5);return md>='12-24'&&md<='12-26'};
- const on=()=>q==='1'||(q!=='0'&&inSeason());
+ const on=()=>q==='1'||q==='demo'||(q!=='0'&&inSeason());
  if(!on())return;
  const H=document.documentElement,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  H.classList.add('xmas');
@@ -3814,11 +3813,12 @@ boot();
   let card=$x('xmas');
   const show=!viewGame&&tab==='board'&&typeof games!=='undefined'&&games.length;
   if(!show){if(card)card.hidden=true;return}
-  let hg=games.filter(g=>holiday(g)&&!g.final);
-  const pool=(hg.length?hg:games.filter(g=>!g.final));
-  if(!pool.length){if(card)card.hidden=true;return}
+  const pool=games.filter(g=>holiday(g)&&!g.final);
+  const waiting=!pool.length&&typeof pendingBuild!=='undefined'&&pendingBuild;
+  if(!pool.length&&!waiting){if(card)card.hidden=true;return}
   if(!card){card=document.createElement('section');card.id='xmas';card.setAttribute('aria-label','Holiday slate');home.insertBefore(card,$x('recap')||home.firstChild)}
   card.hidden=false;
+  if(waiting){card.innerHTML='<i class="xCap" aria-hidden="true"></i><div class="xIn"><div class="xHead"><div><span class="xEyebrow">\u{1F385} Merry Christmas from the TD Board</span><h2>Santa is checking his list</h2><p>Loading this week\'s holiday games and the newest odds. This takes a few seconds.</p></div></div></div>';return}
   const xmasDay=games.filter(g=>g.day===yr+'-12-25'),today=etDay();
   const title=today<=yr+'-12-25'&&xmasDay.length?('Christmas Day '+(xmasDay.length===3?'Triple-Header':'Slate')):'Holiday Weekend Slate';
   const players=pool.flatMap(g=>g.ps).filter(p=>p.active&&!isDone(p)&&p._c);
@@ -3861,7 +3861,7 @@ boot();
   try{
    if(!document.title.startsWith('\u{1F384}'))document.title='\u{1F384} '+document.title;
    const spot=$x('spot');
-   if(spot&&spot.innerHTML&&!spot.querySelector('.xBow')){spot.insertAdjacentHTML('beforeend','<span class="xRibbon" aria-hidden="true"></span><svg class="xBow" viewBox="0 0 64 52" aria-hidden="true"><defs><linearGradient id="xg" x1="0" x2="1"><stop offset="0" stop-color="#b8860b"/><stop offset=".5" stop-color="#ffe08a"/><stop offset="1" stop-color="#c99412"/></linearGradient></defs><path d="M32 22 C18 2 2 6 6 18 C9 27 22 26 32 22Z M32 22 C46 2 62 6 58 18 C55 27 42 26 32 22Z" fill="url(#xg)" stroke="#8a6508" stroke-width="1"/><path d="M30 24 L20 50 L27 46 L31 51 Z M34 24 L44 50 L37 46 L33 51Z" fill="url(#xg)" stroke="#8a6508" stroke-width="1"/><circle cx="32" cy="22" r="5.5" fill="#e0ad2a" stroke="#8a6508"/></svg><i class="xCap"></i>')}
+   if(spot&&spot.innerHTML&&!spot.querySelector('.xBow')){spot.insertAdjacentHTML('beforeend','<svg class="xBow" viewBox="0 0 64 52" aria-hidden="true"><defs><linearGradient id="xg" x1="0" x2="1"><stop offset="0" stop-color="#b8860b"/><stop offset=".5" stop-color="#ffe08a"/><stop offset="1" stop-color="#c99412"/></linearGradient></defs><path d="M32 22 C18 2 2 6 6 18 C9 27 22 26 32 22Z M32 22 C46 2 62 6 58 18 C55 27 42 26 32 22Z" fill="url(#xg)" stroke="#8a6508" stroke-width="1"/><path d="M30 24 L20 50 L27 46 L31 51 Z M34 24 L44 50 L37 46 L33 51Z" fill="url(#xg)" stroke="#8a6508" stroke-width="1"/><circle cx="32" cy="22" r="5.5" fill="#e0ad2a" stroke="#8a6508"/></svg><i class="xCap"></i>')}
    const sl=$x('slate');if(sl&&sl.innerHTML&&!sl.querySelector('.xCap'))sl.insertAdjacentHTML('afterbegin','<i class="xCap" aria-hidden="true"></i>');
    const bd=document.querySelector('#list .board');if(bd&&!bd.querySelector(':scope>.xCap'))bd.insertAdjacentHTML('afterbegin','<i class="xCap" aria-hidden="true"></i>');
    document.querySelectorAll('#list .playerRow .rank').forEach((r,i)=>{r.classList.toggle('xTop',i<3);r.classList.remove('o1','o2','o3');if(i<3)r.classList.add('o'+(i+1))});
@@ -3869,6 +3869,8 @@ boot();
    drawCard();checkScores()
   }catch(err){console.warn('holiday theme',err)}
  }
+ if(q==='demo')setTimeout(()=>boom(['Santa Claus','Rudolph']),2500);
+ setInterval(()=>{if(typeof pendingBuild!=='undefined')drawCard.wait!==pendingBuild&&(drawCard.wait=pendingBuild,drawCard())},1000);
  const base=render;
  render=function(){const r=base.apply(this,arguments);decorate();return r};
  decorate();
