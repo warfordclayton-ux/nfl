@@ -1182,7 +1182,129 @@ main.enter>*:nth-child(3){animation-delay:.04s}
 .shareBox .rowFlex{justify-content:space-between;gap:.5rem}
 .shareBox a.secondary{text-decoration:none;display:inline-flex;align-items:center;padding:.55rem .95rem;border-radius:.6rem}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-</style>
+
+/* XMAS-START */
+/* ===== Holiday theme (Dec 24-26 ET, or ?xmas=1). Everything below only applies under html.xmas ===== */
+html.xmas{
+ --bg:#06110d;--mast:#0a1913;--panel:#0d1f17;--raised:#14301f;--shade:#0a1812;--outline:#1d3a2b;--edge:#2b5039;
+ --fg:#fdfbf4;--body:#dde8df;--muted:#a3bcab;--blue:#ffd166;--on:#c8213a;--onInk:#fff;--soft:#3d1a20;
+ --bar:#1f3a2c;--hover:#12291e;--hit:#ffd166;--xRed:#e63946;--xGreen:#2fbf71;--xGold:#ffd166;--xSnow:#f8fbff
+}
+html.xmas[data-theme=light]{
+ --bg:#fbf6ee;--mast:#fffdf8;--panel:#fff;--raised:#f6eee2;--shade:#fdf9f2;--outline:#eadcc8;--edge:#ddc9ad;
+ --fg:#1c1410;--body:#3b2f27;--muted:#7a6656;--blue:#b0182f;--on:#0f6b3a;--onInk:#fff;--soft:#fde4e4;
+ --bar:#efe4d4;--hover:#fbf1e3;--hit:#a86b00;--xGold:#c58b00;--xSnow:#fff
+}
+html.xmas body{background:
+ radial-gradient(60rem 30rem at 10% -10%,#c8213a26,transparent 60%),
+ radial-gradient(50rem 30rem at 100% 0%,#2fbf7122,transparent 60%),
+ radial-gradient(40rem 40rem at 50% 120%,#ffd16614,transparent 60%);background-attachment:fixed}
+html.xmas[data-theme=light] body{background:radial-gradient(60rem 30rem at 10% -10%,#c8213a14,transparent 60%),radial-gradient(50rem 30rem at 100% 0%,#0f6b3a12,transparent 60%)}
+#xSnowCanvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:30}
+html.xmas .mast{border-bottom:2px solid transparent;border-image:repeating-linear-gradient(90deg,#e63946 0 14px,#fff 14px 28px,#2fbf71 28px 42px,#fff 42px 56px) 1}
+.xLights{position:absolute;left:0;right:0;bottom:-15px;height:18px;pointer-events:none;z-index:2;overflow:hidden}
+.xLights svg{position:absolute;inset:0;width:100%;height:10px}
+.xLights i{position:absolute;top:3px;width:7px;height:11px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 8px 2px var(--c),0 0 18px var(--c);transform:rotate(var(--r));animation:xTwinkle 1.6s var(--d) infinite alternate ease-in-out}
+.xLights i:before{content:'';position:absolute;top:-3px;left:1.5px;width:4px;height:4px;background:#2c3b31;border-radius:1px}
+@keyframes xTwinkle{0%{opacity:1;filter:brightness(1.25)}60%{opacity:.85}100%{opacity:.28;box-shadow:0 0 2px var(--c);filter:brightness(.7)}}
+html.xmas .logo svg{overflow:visible}
+html.xmas .logo{color:var(--xRed)}
+html.xmas .logo>span span{color:var(--xGreen)}
+.xHat{transform-origin:46px 4px;animation:xWiggle 3.2s ease-in-out infinite}
+@keyframes xWiggle{0%,100%{transform:rotate(0)}50%{transform:rotate(-7deg)}}
+html.xmas #weekTag:after{content:' \1F384'}
+html.xmas .head nav button[aria-current]:after{height:4px;background:repeating-linear-gradient(-45deg,#e63946 0 5px,#fff 5px 10px);background-size:28px 4px;animation:xCane 1.2s linear infinite}
+@keyframes xCane{to{background-position:28px 0}}
+html.xmas .track i{background:repeating-linear-gradient(-45deg,#e63946 0 5px,#fff 5px 10px);background-size:28px 100%;animation:xCane 1.4s linear infinite;box-shadow:0 0 6px #e6394680}
+html.xmas .chips button[aria-pressed=true]{background:linear-gradient(135deg,#c8213a,#8f1426);color:#fff;box-shadow:0 0 12px #e6394666}
+html.xmas .switch[aria-checked=true]>span{background:var(--xGreen)}
+html.xmas #spot{border:2px solid var(--xGold);box-shadow:0 0 0 1px #00000040,0 0 26px #ffd16640,inset 0 0 40px #ffd16618;animation:xGlow 3s ease-in-out infinite alternate}
+@keyframes xGlow{to{box-shadow:0 0 0 1px #00000040,0 0 40px #e6394650,inset 0 0 40px #ffd16626}}
+html.xmas #spot .eyebrow{color:var(--xGold)}
+html.xmas .spotData>div:first-child b{color:var(--xGold);text-shadow:0 0 14px #ffd16688}
+.xBow{position:absolute;top:-4px;right:12px;width:64px;height:52px;z-index:3;pointer-events:none;filter:drop-shadow(0 3px 4px #0008)}
+.xRibbon{position:absolute;top:0;bottom:0;right:44px;width:16px;z-index:2;pointer-events:none;background:linear-gradient(90deg,#b8860b,#ffe08a 45%,#d4a017 55%,#b8860b);opacity:.92;box-shadow:0 0 6px #0006}
+.xCap{position:absolute;left:-1px;right:-1px;top:-1px;height:13px;z-index:4;pointer-events:none;border-radius:1rem 1rem 0 0;
+ background:radial-gradient(circle at 9px 0,var(--xSnow) 8.5px,transparent 9.5px) 0 0/22px 13px repeat-x,radial-gradient(circle at 3px 4px,var(--xSnow) 3px,transparent 3.5px) 7px 6px/37px 13px repeat-x;filter:drop-shadow(0 2px 2px #0005);opacity:.95}
+html.xmas #slate,html.xmas .board,html.xmas #xmas{position:relative}
+.xTop{position:relative}
+.xTop:before{content:'';position:absolute;left:50%;top:50%;width:1.9rem;height:1.9rem;transform:translate(-50%,-50%);border-radius:50%;z-index:-1;
+ background:radial-gradient(circle at 35% 30%,#fff9,transparent 30%),var(--orn);box-shadow:0 0 12px var(--orn)}
+.xTop:after{content:'';position:absolute;left:50%;top:calc(50% - 1.2rem);width:.5rem;height:.35rem;transform:translateX(-50%);background:#d4a017;border-radius:2px}
+.xTop{color:#fff!important;font-weight:800!important;z-index:0}
+.xTop.o1{--orn:#d4a017}.xTop.o2{--orn:#c8213a}.xTop.o3{--orn:#1f9d55}
+.playerRow:has(.xTop){background:linear-gradient(90deg,#ffd1660f,transparent 60%)}
+/* Holiday card */
+#xmas{margin:0 0 1.25rem;border-radius:1.1rem;border:1px solid #ffd16655;overflow:hidden;color:var(--fg);
+ background:linear-gradient(160deg,#5b0f1b 0%,#2a0a10 38%,#0b2a1c 100%);box-shadow:0 10px 40px #0007,inset 0 1px 0 #fff2}
+html.xmas[data-theme=light] #xmas{background:linear-gradient(160deg,#b0182f,#6e0e1d 45%,#0f5a32);color:#fff}
+#xmas .xIn{position:relative;padding:1.35rem clamp(1rem,2.6vw,1.8rem) 1.2rem;background:radial-gradient(circle at 15% 20%,#ffffff14 1px,transparent 1.5px) 0 0/22px 22px,radial-gradient(circle at 70% 60%,#ffffff10 1px,transparent 1.6px) 0 0/31px 31px}
+.xHead{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.xEyebrow{display:inline-flex;gap:.4rem;align-items:center;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#ffd166}
+.xHead h2{font:italic 700 clamp(2.1rem,6.4vw,3.3rem)/.95 var(--sport);text-transform:uppercase;letter-spacing:-.01em;margin-top:.35rem;
+ background:linear-gradient(90deg,#fff 0%,#ffe9a8 30%,#fff 50%,#ffd166 70%,#fff 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:xShine 4s linear infinite;filter:drop-shadow(0 2px 8px #0008)}
+@keyframes xShine{to{background-position:-200% 0}}
+.xHead p{color:#f1e7d9;font-size:.86rem;margin-top:.45rem;max-width:34rem}
+.xCount{background:#00000047;border:1px solid #ffd16655;border-radius:.85rem;padding:.6rem .85rem;text-align:right;min-width:9.5rem}
+.xCount small{display:block;font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:#ffd166;font-weight:700}
+.xCount b{display:block;font:700 1.7rem/1.05 var(--sport);letter-spacing:.02em;color:#fff;text-shadow:0 0 12px #ffd16688;font-variant-numeric:tabular-nums}
+.xCount span{font-size:.76rem;color:#f1e7d9}
+.xDay{margin:1.1rem 0 .45rem;font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:#9fe3bd;font-weight:700;display:flex;align-items:center;gap:.5rem}
+.xDay:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,#9fe3bd66,transparent)}
+.xGames{display:grid;grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr));gap:.6rem}
+.xGame{display:grid!important;grid-template-columns:1fr auto;align-items:center;text-align:left;gap:.35rem .6rem;padding:.75rem .85rem;border-radius:.85rem;background:#ffffff12;border:1px solid #ffffff22;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);position:relative;overflow:hidden}
+.xGame:hover{background:#ffffff1f}
+.xGame.live{border-color:#ff8a8a;box-shadow:0 0 0 1px #ff8a8a55,0 0 18px #e6394655}
+.xGame .xm{display:flex;align-items:center;gap:.4rem;font-weight:700;font-size:1rem}
+.xGame .xm .crest{width:1.5rem;height:1.4rem}
+.xGame .xt{font-size:.78rem;color:#ffd166;font-weight:700;text-align:right}
+.xGame .xp{grid-column:1/-1;display:flex;justify-content:space-between;gap:.5rem;font-size:.8rem;color:#f1e7d9;border-top:1px dashed #ffffff2e;padding-top:.4rem}
+.xGame .xp b{color:#fff}.xGame .xp em{font-style:normal;color:#ffd166;font-weight:700}
+.xLists{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-top:1rem}
+.xList{background:#0000003a;border:1px solid #ffffff1f;border-radius:.85rem;padding:.7rem .75rem .5rem;min-width:0}
+.xList h3{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:#ffd166;display:flex;gap:.35rem;align-items:center;margin-bottom:.15rem}
+.xList p{font-size:.7rem;color:#d9cbbb;margin-bottom:.35rem}
+.xList button{display:flex!important;justify-content:space-between!important;width:100%;gap:.4rem;padding:.38rem 0;border-top:1px solid #ffffff14;font-size:.83rem;color:#fff;text-align:left}
+.xList button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xList button small{color:#d9cbbb;font-size:.7rem;margin-left:.25rem}
+.xList button b{color:#ffd166;flex:none}
+.xList.coal h3{color:#cfd6dc}.xList.coal button b{color:#cfd6dc}
+.xGift{margin-top:1rem;width:100%;min-height:5.2rem;border-radius:.95rem;position:relative;overflow:hidden;color:#fff;padding:.9rem 1rem;justify-content:flex-start!important;text-align:left;
+ background:repeating-linear-gradient(45deg,#c8213a 0 18px,#a51a2f 18px 36px);border:1px solid #ffd16688;box-shadow:inset 0 0 0 1px #0003}
+.xGift:before,.xGift:after{content:'';position:absolute;background:linear-gradient(90deg,#b8860b,#ffe08a,#b8860b);z-index:0}
+.xGift:before{top:0;bottom:0;left:calc(50% - 9px);width:18px}
+.xGift:after{left:0;right:0;top:calc(50% - 7px);height:14px;background:linear-gradient(180deg,#b8860b,#ffe08a,#b8860b)}
+.xGift>*{position:relative;z-index:1}
+.xGift .gLabel{background:#0b2a1cdd;border:1px solid #ffd16699;border-radius:.6rem;padding:.45rem .7rem;font-weight:700;font-size:.92rem;box-shadow:0 4px 12px #0006}
+.xGift .gLabel small{display:block;font-weight:400;color:#ffd166;font-size:.72rem}
+.xGift:not(.open){animation:xShake 2.8s ease-in-out infinite}
+@keyframes xShake{0%,82%,100%{transform:none}86%{transform:rotate(-1.6deg)}90%{transform:rotate(1.6deg)}94%{transform:rotate(-1deg)}}
+.xGift.open{background:radial-gradient(circle at 20% 50%,#ffd16633,transparent 60%),linear-gradient(135deg,#0b2a1c,#123d28);animation:none}
+.xGift.open:before,.xGift.open:after{display:none}
+.xGift .gOpen{display:flex;align-items:center;gap:.8rem;width:100%}
+.xGift .gOpen .face{width:3.2rem;height:3.2rem;box-shadow:0 0 0 2px #ffd166,0 0 16px #ffd16699}
+.xGift .gOpen strong{font:italic 700 1.7rem/1 var(--sport);text-transform:uppercase;display:block}
+.xGift .gOpen em{font-style:normal;margin-left:auto;font:700 2rem/1 var(--sport);color:#ffd166;text-shadow:0 0 14px #ffd166aa}
+.xGift.pop{animation:xPop .55s cubic-bezier(.2,1.6,.4,1)}
+@keyframes xPop{0%{transform:scale(.92)}100%{transform:scale(1)}}
+.xFoot{margin-top:.8rem;font-size:.7rem;color:#d9cbbb;text-align:center}
+@media(max-width:720px){.xLists{grid-template-columns:1fr}.xCount{text-align:left;width:100%}.xHead{flex-direction:column}}
+/* Touchdown celebration */
+#xBoom{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;place-items:center;overflow:hidden}
+#xBoom .xMsg{text-align:center;padding:1.2rem 1.6rem;border-radius:1.2rem;background:#0b2a1cee;border:2px solid #ffd166;box-shadow:0 0 60px #ffd16688;animation:xMsg 3.6s ease forwards;color:#fff;max-width:88vw}
+#xBoom .xMsg b{display:block;font:italic 700 clamp(2.4rem,11vw,4.4rem)/.95 var(--sport);text-transform:uppercase;color:#ffd166;text-shadow:0 0 20px #e63946}
+#xBoom .xMsg span{display:block;margin-top:.35rem;font-size:1.05rem;font-weight:700}
+@keyframes xMsg{0%{transform:scale(.3) rotate(-8deg);opacity:0}12%{transform:scale(1.08) rotate(2deg);opacity:1}20%{transform:scale(1) rotate(0)}85%{opacity:1}100%{opacity:0;transform:scale(.9) translateY(-20px)}}
+#xBoom i{position:absolute;left:50%;top:50%;font-style:normal;font-size:var(--s);color:var(--c);animation:xFly 2.6s var(--dl) cubic-bezier(.15,.8,.3,1) forwards;opacity:0}
+@keyframes xFly{0%{transform:translate(-50%,-50%) scale(.3);opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(var(--rot)) scale(1);opacity:0}}
+.xSpark{position:fixed;z-index:61;pointer-events:none;font-size:.8rem;color:var(--c);animation:xSpk .7s ease-out forwards}
+@keyframes xSpk{to{transform:translate(var(--x),var(--y)) scale(.4) rotate(160deg);opacity:0}}
+#xSnowBtn{font-size:1.05rem}
+#xSnowBtn[aria-pressed=false]{opacity:.45}
+html.xmas footer .xBye{color:var(--xGold);font-weight:700}
+@media(prefers-reduced-motion:reduce){.xLights i,.xHat,.xGift,.xHead h2,html.xmas #spot,html.xmas .track i{animation:none!important}#xBoom i{display:none}}
+
+/* XMAS-END */</style>
 </head>
 <body>
 <a href="#main" class="skip">Skip to the board</a>
@@ -3597,6 +3719,160 @@ document.addEventListener('visibilitychange',()=>{
 boot();
 
 
+</script>
+<script id="xmas-js">
+// ===== Holiday theme: on Dec 24-26 (Eastern), or with ?xmas=1. ?xmas=0 turns it off. =====
+(()=>{
+ const q=new URLSearchParams(location.search).get('xmas');
+ const etDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const inSeason=()=>{const md=etDay().slice(5);return md>='12-24'&&md<='12-26'};
+ const on=()=>q==='1'||(q!=='0'&&inSeason());
+ if(!on())return;
+ const H=document.documentElement,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ H.classList.add('xmas');
+ document.querySelector('meta[name=theme-color]')?.setAttribute('content','#0a1913');
+ const $x=id=>document.getElementById(id);
+ const yr=etDay().slice(0,4);
+ const dayName=d=>d===yr+'-12-24'?'Christmas Eve':d===yr+'-12-25'?'Christmas Day':d===yr+'-12-26'?'Saturday, Dec 26':shortDay(d);
+
+ // String of lights under the header, Santa hat on the logo, snow toggle
+ const mast=document.querySelector('.mast');
+ if(mast&&!mast.querySelector('.xLights')){
+  const L=document.createElement('div');L.className='xLights';L.setAttribute('aria-hidden','true');
+  const cols=['#ff4d5e','#3ddc84','#ffd166','#5ec8ff','#ff9f43'];let s='<svg preserveAspectRatio="none" viewBox="0 0 100 10"><path d="M0 2 Q2.5 8 5 2 T10 2 T15 2 T20 2 T25 2 T30 2 T35 2 T40 2 T45 2 T50 2 T55 2 T60 2 T65 2 T70 2 T75 2 T80 2 T85 2 T90 2 T95 2 T100 2" fill="none" stroke="#2c3b31" stroke-width=".6"/></svg>';
+  for(let i=0;i<60;i++)s+=`<i style="left:calc(${(i*100/60).toFixed(2)}% + 6px);--c:${cols[i%5]};--d:${(i*233)%1600}ms;--r:${i%2?8:-8}deg"></i>`;
+  L.innerHTML=s;mast.appendChild(L)
+ }
+ const logoSvg=document.querySelector('.logo svg');
+ if(logoSvg&&!logoSvg.querySelector('.xHat')){
+  logoSvg.insertAdjacentHTML('beforeend','<g class="xHat"><path d="M36 9 C38 -2 47 -7 56 -4 C52 -2 50 2 51 9 Z" fill="#e63946"/><path d="M40 1 C45 -4 50 -5 55 -4" stroke="#ff8a95" stroke-width="1.2" fill="none" opacity=".7"/><rect x="34" y="7.5" width="19" height="5" rx="2.5" fill="#fff"/><circle cx="56.5" cy="-4" r="3.2" fill="#fff"/></g>')
+ }
+ let snowOn=localStorage.tdSnow!=='off'&&!reduce;
+ const tools=document.querySelector('.headTools');
+ if(tools&&!$x('xSnowBtn')){
+  tools.insertAdjacentHTML('afterbegin','<button class="iconBtn" id="xSnowBtn" type="button" aria-label="Snow" title="Snow on or off">\u2744\uFE0F</button>');
+  const b=$x('xSnowBtn');b.setAttribute('aria-pressed',String(snowOn));
+  b.addEventListener('click',()=>{snowOn=!snowOn;localStorage.tdSnow=snowOn?'on':'off';b.setAttribute('aria-pressed',String(snowOn));snowOn?startSnow():stopSnow()})
+ }
+
+ // Snowfall
+ let cv,ctx,flakes=[],raf=0,W=0,Hh=0;
+ function size(){const r=Math.min(2,devicePixelRatio||1);W=innerWidth;Hh=innerHeight;cv.width=W*r;cv.height=Hh*r;ctx.setTransform(r,0,0,r,0,0)}
+ function startSnow(){
+  if(!snowOn)return;
+  if(!cv){cv=document.createElement('canvas');cv.id='xSnowCanvas';cv.setAttribute('aria-hidden','true');document.body.appendChild(cv);ctx=cv.getContext('2d');addEventListener('resize',size)}
+  cv.hidden=false;size();
+  const n=Math.round(Math.min(120,Math.max(45,W*Hh/9000)));
+  flakes=Array.from({length:n},()=>({x:Math.random()*W,y:Math.random()*Hh,r:.8+Math.random()*2.6,s:.35+Math.random()*1.1,w:Math.random()*6.28,o:.45+Math.random()*.5}));
+  cancelAnimationFrame(raf);let last=performance.now();
+  const tick=t=>{
+   const dt=Math.min(50,t-last)/16.7;last=t;ctx.clearRect(0,0,W,Hh);
+   for(const f of flakes){f.w+=.02*dt;f.y+=f.s*dt*(1+f.r*.15);f.x+=Math.sin(f.w)*.5*dt;
+    if(f.y>Hh+5){f.y=-5;f.x=Math.random()*W}if(f.x>W+5)f.x=-5;if(f.x<-5)f.x=W+5;
+    ctx.globalAlpha=f.o;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,6.283);ctx.fill()}
+   raf=requestAnimationFrame(tick)
+  };raf=requestAnimationFrame(tick)
+ }
+ function stopSnow(){cancelAnimationFrame(raf);raf=0;if(cv){ctx.clearRect(0,0,W,Hh);cv.hidden=true}}
+ document.addEventListener('visibilitychange',()=>{document.hidden?cancelAnimationFrame(raf):startSnow()});
+ startSnow();
+
+ // Taps leave a little sparkle
+ if(!reduce)document.addEventListener('pointerdown',e=>{
+  const cols=['#ffd166','#e63946','#3ddc84','#fff'];
+  for(let i=0;i<6;i++){const s=document.createElement('span');s.className='xSpark';s.textContent=i%2?'\u2726':'\u2744';
+   const a=i/6*6.283+Math.random();s.style.cssText=`left:${e.clientX-5}px;top:${e.clientY-8}px;--c:${cols[i%4]};--x:${Math.cos(a)*38}px;--y:${Math.sin(a)*38}px`;
+   document.body.appendChild(s);setTimeout(()=>s.remove(),720)}
+ },{passive:true});
+
+ // Touchdown celebration for any player who scores while the page is open
+ let seen=null;
+ function boom(names){
+  let el=$x('xBoom');if(!el){el=document.createElement('div');el.id='xBoom';el.setAttribute('role','status');document.body.appendChild(el)}
+  const cols=['#ffd166','#e63946','#3ddc84','#fff','#5ec8ff'],bits=['\u2744','\u2605','\u{1F381}','\u{1F384}','\u2726','\u{1F514}'];
+  let p='';for(let i=0;i<70;i++){const a=Math.random()*6.283,d=140+Math.random()*Math.max(innerWidth,innerHeight)*.55;
+   p+=`<i style="--x:${(Math.cos(a)*d).toFixed(0)}px;--y:${(Math.sin(a)*d).toFixed(0)}px;--rot:${(Math.random()*720-360).toFixed(0)}deg;--c:${cols[i%5]};--s:${(14+Math.random()*22).toFixed(0)}px;--dl:${(Math.random()*250).toFixed(0)}ms">${bits[i%6]}</i>`}
+  el.innerHTML=`<div class="xMsg"><b>Ho ho ho! Touchdown</b><span>${esc(names.slice(0,3).join(', '))}${names.length>3?' +'+(names.length-3):''}</span></div>${p}`;
+  clearTimeout(boom.t);boom.t=setTimeout(()=>el.innerHTML='',3800)
+ }
+ function checkScores(){
+  if(typeof allPlayers==='undefined')return;
+  const now=new Set(allPlayers.filter(p=>hit(p)&&p.g&&!p.g.final).map(p=>p.key));
+  if(seen){const fresh=[...now].filter(k=>!seen.has(k)).map(k=>byId.get(k)?.name).filter(Boolean);if(fresh.length)boom(fresh)}
+  seen=now
+ }
+
+ // Holiday slate card
+ const holiday=g=>/-12-2[456]$/.test(g.day||'');
+ let giftOpen=sessionStorage.xGift==='1';
+ function nextKick(list){return list.filter(g=>!g.live&&!g.final&&g.ko>Date.now()).sort((a,b)=>a.ko-b.ko)[0]}
+ function countText(ms){if(ms<=0)return 'Kickoff!';const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;
+  return (d?d+'d ':'')+(d||h?h+'h ':'')+String(m).padStart(2,'0')+'m '+String(x).padStart(2,'0')+'s'}
+ function row(p,extra=''){return `<button data-player="${esc(p.key)}"><span>${esc(p.name)}<small>${esc(p.team)} ${p.pos.toUpperCase()}</small></span><b>${extra||percent(p)}</b></button>`}
+ function drawCard(){
+  const home=$x('home');if(!home)return;
+  let card=$x('xmas');
+  const show=!viewGame&&tab==='board'&&typeof games!=='undefined'&&games.length;
+  if(!show){if(card)card.hidden=true;return}
+  let hg=games.filter(g=>holiday(g)&&!g.final);
+  const pool=(hg.length?hg:games.filter(g=>!g.final));
+  if(!pool.length){if(card)card.hidden=true;return}
+  if(!card){card=document.createElement('section');card.id='xmas';card.setAttribute('aria-label','Holiday slate');home.insertBefore(card,$x('recap')||home.firstChild)}
+  card.hidden=false;
+  const xmasDay=games.filter(g=>g.day===yr+'-12-25'),today=etDay();
+  const title=today<=yr+'-12-25'&&xmasDay.length?('Christmas Day '+(xmasDay.length===3?'Triple-Header':'Slate')):'Holiday Weekend Slate';
+  const players=pool.flatMap(g=>g.ps).filter(p=>p.active&&!isDone(p)&&p._c);
+  const live=players.filter(p=>!hit(p));
+  const nice=[...live].sort((a,b)=>b._c.prob-a._c.prob).slice(0,5);
+  const stuff=live.filter(p=>p._c.prob>=.12&&p._c.prob<=.3&&p._c.defMult>=1.05).sort((a,b)=>b._c.defMult*b._c.prob-a._c.defMult*a._c.prob).slice(0,5);
+  const coal=live.filter(p=>p._c.prob>=.2&&p._c.defMult<.95).sort((a,b)=>a._c.defMult-b._c.defMult).slice(0,5);
+  const lock=nice[0];
+  let days='',lastDay='';
+  for(const g of pool.slice().sort((a,b)=>a.ko-b.ko)){
+   if(g.day!==lastDay){if(lastDay)days+='</div>';days+=`<div class="xDay">${g.day===yr+'-12-25'?'\u{1F384} ':g.day===yr+'-12-24'?'\u2B50 ':'\u{1F381} '}${esc(dayName(g.day))}</div><div class="xGames">`;lastDay=g.day}
+   const top=g.ps.find(p=>p.active&&!isDone(p)&&!hit(p))||g.ps[0];
+   days+=`<button class="xGame${g.live?' live':''}" data-game="${esc(g.k)}" aria-label="${esc(team(g.away)+' at '+team(g.home))}, game details"><span class="xm">${logo(g.away)}${esc(g.away)} <span style="opacity:.6">@</span> ${logo(g.home)}${esc(g.home)}</span><span class="xt">${g.live&&g.score?esc(g.score.as+'–'+g.score.hs+' · '+(g.box?qtrLabel(g.box):'Live')):esc(fmtKick(g.time)+' ET')}</span>${top?`<span class="xp"><span>Top TD pick <b>${esc(top.name)}</b></span><em>${percent(top)}</em></span>`:''}</button>`
+  }
+  if(lastDay)days+='</div>';
+  const nk=nextKick(pool);
+  const list=(cls,icon,h,sub,arr,fn)=>arr.length?`<div class="xList ${cls}"><h3>${icon} ${h}</h3><p>${sub}</p>${arr.map(fn||(p=>row(p))).join('')}</div>`:'';
+  card.innerHTML=`<i class="xCap" aria-hidden="true"></i><div class="xIn">
+   <div class="xHead"><div><span class="xEyebrow">\u{1F385} Merry Christmas from the TD Board</span><h2>${esc(title)}</h2><p>Every holiday game, its best touchdown pick, and Santa's list. Tap a game or a name for the full breakdown.</p></div>
+   ${nk?`<div class="xCount"><small>Next kickoff</small><b id="xCd" data-ko="${nk.ko}">${countText(nk.ko-Date.now())}</b><span>${esc(nk.away+' @ '+nk.home+' · '+fmtKick(nk.time)+' ET')}</span></div>`:''}</div>
+   ${days}
+   <div class="xLists">
+    ${list('nice','\u{1F31F}','Nice list','Highest TD chances in the holiday games',nice)}
+    ${list('stuff','\u{1F9E6}','Stocking stuffers','Longer shots with a soft matchup',stuff)}
+    ${list('coal','\u{1FAA8}','Lump of coal','Big names facing a tough defense',coal,p=>row(p,percent(p)+' · ×'+p._c.defMult.toFixed(2)))}
+   </div>
+   ${lock?`<button class="xGift${giftOpen?' open':''}" ${giftOpen?`data-player="${esc(lock.key)}"`:'data-xgift'} aria-label="${giftOpen?esc(lock.name+', Santa\'s lock, '+percent(lock)):'Unwrap Santa\'s lock of the holidays'}">${giftOpen?`<span class="gOpen">${avatar(lock)}<span><small style="color:#ffd166;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700">Santa's lock</small><strong>${esc(lock.name)}</strong><small style="color:#f1e7d9">${esc(lock.team+' '+lock.pos.toUpperCase()+' '+(lock.x.ha==='@'?'@':'vs')+' '+lock.opp+' · '+dayName(lock.g.day))}</small></span><em>${percent(lock)}</em></span>`:`<span class="gLabel">\u{1F381} Santa's lock of the holidays<small>Tap to unwrap</small></span>`}</button>`:''}
+   <p class="xFoot">Model estimates only. Bet responsibly, and enjoy the games.</p></div>`
+ }
+ document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-xgift]');if(!g)return;
+  e.preventDefault();e.stopPropagation();giftOpen=true;sessionStorage.xGift='1';drawCard();
+  const b=document.querySelector('.xGift');b?.classList.add('pop');
+  if(!reduce){const r=b.getBoundingClientRect();for(let i=0;i<16;i++)document.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.left+Math.random()*r.width,clientY:r.top+Math.random()*r.height}))}
+ },true);
+ setInterval(()=>{const c=$x('xCd');if(c)c.textContent=countText(+c.dataset.ko-Date.now());if(!on())location.reload()},1000*1);
+
+ // Small touches after every render
+ function decorate(){
+  try{
+   if(!document.title.startsWith('\u{1F384}'))document.title='\u{1F384} '+document.title;
+   const spot=$x('spot');
+   if(spot&&spot.innerHTML&&!spot.querySelector('.xBow')){spot.insertAdjacentHTML('beforeend','<span class="xRibbon" aria-hidden="true"></span><svg class="xBow" viewBox="0 0 64 52" aria-hidden="true"><defs><linearGradient id="xg" x1="0" x2="1"><stop offset="0" stop-color="#b8860b"/><stop offset=".5" stop-color="#ffe08a"/><stop offset="1" stop-color="#c99412"/></linearGradient></defs><path d="M32 22 C18 2 2 6 6 18 C9 27 22 26 32 22Z M32 22 C46 2 62 6 58 18 C55 27 42 26 32 22Z" fill="url(#xg)" stroke="#8a6508" stroke-width="1"/><path d="M30 24 L20 50 L27 46 L31 51 Z M34 24 L44 50 L37 46 L33 51Z" fill="url(#xg)" stroke="#8a6508" stroke-width="1"/><circle cx="32" cy="22" r="5.5" fill="#e0ad2a" stroke="#8a6508"/></svg><i class="xCap"></i>')}
+   const sl=$x('slate');if(sl&&sl.innerHTML&&!sl.querySelector('.xCap'))sl.insertAdjacentHTML('afterbegin','<i class="xCap" aria-hidden="true"></i>');
+   const bd=document.querySelector('#list .board');if(bd&&!bd.querySelector(':scope>.xCap'))bd.insertAdjacentHTML('afterbegin','<i class="xCap" aria-hidden="true"></i>');
+   document.querySelectorAll('#list .playerRow .rank').forEach((r,i)=>{r.classList.toggle('xTop',i<3);r.classList.remove('o1','o2','o3');if(i<3)r.classList.add('o'+(i+1))});
+   const f=document.querySelector('footer');if(f&&!f.querySelector('.xBye'))f.insertAdjacentHTML('beforeend','<span class="xBye">\u{1F384} Happy holidays</span>');
+   drawCard();checkScores()
+  }catch(err){console.warn('holiday theme',err)}
+ }
+ const base=render;
+ render=function(){const r=base.apply(this,arguments);decorate();return r};
+ decorate();
+})();
 </script>
 </body>
 </html>
