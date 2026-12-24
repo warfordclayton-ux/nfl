@@ -1315,7 +1315,58 @@ html.xmas[data-theme=light] #xmas{background:linear-gradient(160deg,#b0182f,#6e0
 html.xmas footer .xBye{color:var(--xGold);font-weight:700}
 @media(prefers-reduced-motion:reduce){.xLights i,.xHat,.xGift,.xHead h2,html.xmas #spot,html.xmas .track i{animation:none!important}#xBoom i{display:none}}
 
-/* XMAS-END */</style>
+/* XMAS-END */
+/* Odds tab: best price across books */
+.oddsInfo{padding:.7rem 1rem}
+.oddsInfo summary{display:flex;align-items:center;gap:.5rem;cursor:pointer;list-style:none;font-weight:600;color:var(--fg);font-size:.86rem}
+.oddsInfo summary::-webkit-details-marker{display:none}
+.oddsInfo summary .more{margin-left:auto;color:var(--muted);font-weight:500;font-size:.78rem;white-space:nowrap}
+.oddsInfo[open] summary .more{visibility:hidden}
+.oddsInfo>p,.oddsInfo>.optionRow,.oddsInfo>label{margin-top:.6rem}
+.liveDot{width:.5rem;height:.5rem;border-radius:50%;background:var(--muted);flex:none}
+.liveDot.on{background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 25%,transparent)}
+.warnLine{color:var(--amber);margin:.2rem 0 .8rem}
+.edgeWrap{border:0;background:none;padding:0}
+.edgeList{display:grid;gap:.65rem;grid-template-columns:repeat(auto-fill,minmax(21rem,1fr))}
+.edgeRow{border:1px solid var(--outline);border-left:4px solid var(--team);border-radius:.9rem;background:var(--panel);padding:.75rem .85rem;display:grid;gap:.65rem;min-width:0}
+.edgeTop{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-width:0}
+.edgeTop .person{min-width:0;flex:1}
+.edgeTop .pname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edgeModel{text-align:right;line-height:1.15;flex:none}
+.edgeModel b{font-size:1.08rem;color:var(--fg);font-variant-numeric:tabular-nums}
+.edgeModel small{display:block;color:var(--muted);font-size:.74rem}
+.bookChips{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.4rem,1fr));gap:.4rem}
+.bookChip{display:flex;flex-direction:column;align-items:center;gap:.12rem;padding:.42rem .3rem;border-radius:.62rem;border:1px solid var(--outline);background:var(--raised);color:var(--fg);font:inherit;cursor:pointer;min-width:0}
+.bookChip span{font-size:.64rem;letter-spacing:.06em;color:var(--muted);font-weight:700;text-transform:uppercase;white-space:nowrap}
+.bookChip b{font-size:.96rem;font-variant-numeric:tabular-nums}
+.bookChip i{font-style:normal;font-size:.6rem;color:var(--amber)}
+.bookChip.empty b{color:var(--muted);font-weight:500}
+.bookChip.best{border-color:var(--green);background:var(--green-bg)}
+.bookChip.best b,.bookChip.best span{color:var(--green)}
+.bookChip:hover{border-color:var(--edge)}
+.meter{display:grid;gap:.35rem}
+.mTrack{position:relative;height:.42rem;border-radius:99px;background:var(--shade);border:1px solid var(--outline)}
+.mFill{position:absolute;top:-1px;bottom:-1px;border-radius:99px;background:color-mix(in srgb,var(--muted) 50%,transparent)}
+.meter.up .mFill{background:var(--green)}.meter.down .mFill{background:var(--red)}
+.mBook{position:absolute;top:-.25rem;bottom:-.25rem;width:2px;margin-left:-1px;background:var(--muted);border-radius:2px}
+.mModel{position:absolute;top:50%;width:.78rem;height:.78rem;margin:-.39rem 0 0 -.39rem;border-radius:50%;background:var(--fg);border:2px solid var(--panel)}
+.meter.up .mModel{background:var(--green)}.meter.down .mModel{background:var(--red)}
+.mText{display:flex;justify-content:space-between;gap:.5rem;font-size:.76rem;color:var(--muted)}
+.mText b{color:var(--fg);font-variant-numeric:tabular-nums}
+.meter.up .mText b{color:var(--green)}.meter.down .mText b{color:var(--red)}
+.mNone{margin:0;font-size:.78rem}
+@media(max-width:47rem){
+ .oddsHead{gap:.6rem}
+ .oddsHead .optionRow{width:100%}
+ .oddsHead .optionRow button{flex:1}
+ .oddsFilters{flex-wrap:wrap}
+ .oddsFilters #lineSearch{flex-basis:100%}
+ .oddsFilters select{flex:1}
+ .edgeList{grid-template-columns:1fr}
+ .edgeRow{padding:.7rem .75rem}
+ .edgeRow .face{display:inline-flex!important}
+}
+</style>
 </head>
 <body>
 <a href="#main" class="skip">Skip to the board</a>
@@ -3236,26 +3287,46 @@ function crossBook(ps){
  };
  return `<table class="cross"><thead><tr><th>Player</th><th>Fair</th><th>FanDuel</th><th>DraftKings</th><th>BetMGM</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table><p class="hint">Tap a player for timestamps. Green marks the highest saved American price for that player.</p>`
 }
+const bookShort={FanDuel:'FD',DraftKings:'DK',BetMGM:'MGM',Caesars:'CZR'};
+function bestLine(p){let best=null;for(const b of Object.keys(books)){const l=lineFor(p,b);if(l&&(!best||l.v>best.v))best={...l,b}}return best}
+const anyLine=p=>Object.keys(books).some(b=>lineFor(p,b));
+function feedStamp(){let t=0;for(const k in lines)if(lines[k].source==='Feed'&&lines[k].at>t)t=lines[k].at;return t}
+function gapMeter(p,bl){
+ const m=preProb(p),i=implied(bl.v),d=m-i,cls=d>=.05?'up':d<=-.05?'down':'flat',lo=Math.min(m,i),w=Math.abs(m-i);
+ const pc=n=>(Math.max(0,Math.min(1,n))*100).toFixed(1)+'%';
+ return `<div class="meter ${cls}"><span class="mTrack" role="img" aria-label="${esc('Model '+pct1(m)+', best book price '+pct1(i))}"><span class="mFill" style="left:${pc(lo)};width:${pc(w)}"></span><span class="mBook" style="left:${pc(i)}"></span><span class="mModel" style="left:${pc(m)}"></span></span><span class="mText"><b>${delta(d)}</b><span>Model ${pct1(m)} · ${esc(bookShort[bl.b]||bl.b)} ${pct1(i)}</span></span></div>`
+}
+function edgeRow(p){
+ const bl=bestLine(p),active=Object.keys(books).filter(b=>lineFor(p,b)),shown=Object.keys(books).filter(b=>b!=='Caesars'||lineFor(p,b));
+ const chips=shown.map(b=>{const l=lineFor(p,b),top=l&&bl&&l.v===bl.v&&active.length>1;return `<button class="bookChip${top?' best':''}${l?'':' empty'}" data-book="${b}" data-entry="${esc(p.key)}" aria-label="${esc(b+' odds for '+p.name+(l?', '+printLine(l.v):', add a price')+(top?', best price':''))}"><span>${bookShort[b]}${top?' · Best':''}</span><b>${l?printLine(l.v):'+'}</b>${l?.source==='Manual'?'<i>Manual</i>':''}</button>`}).join('');
+ return `<article class="edgeRow" style="--team:${toneOf(p.team)}"><div class="edgeTop">${miniPerson(p)}<div class="edgeModel"><b>${pct1(preProb(p))}</b><small>${american(preProb(p))} fair</small></div></div><div class="bookChips">${chips}</div>${bl?gapMeter(p,bl):'<p class="hint mNone">No book price yet. Tap a book to add one.</p>'}</article>`
+}
 function oddsTable(){
  let a=allPlayers.filter(p=>canPrice(p)&&(!lineGame||p.g.k===lineGame)&&p.search.includes(normalize(lineSearch)));
- if(lineSort==='cross')return crossBook(a);
- const gap=p=>preProb(p)-implied(lineFor(p)?.v);
- if(lineSort==='priced')a=a.filter(p=>lineFor(p));
+ const gap=p=>{const bl=bestLine(p);return bl?preProb(p)-implied(bl.v):-9};
  if(lineSort==='watch')a=a.filter(p=>watch.has(p.key));
- if(lineSort!=='prob')a.sort((p,q)=>+!!lineFor(q)-+!!lineFor(p)||(gap(q)-gap(p))||preProb(q)-preProb(p));
- if(!a.length)return noData('No matching pregame players. Adjust your filters or check back for the next slate.');
- return `<table class="oddsTable"><thead><tr><th>Player</th><th>Model</th><th>Fair</th><th>${esc(book)}</th><th>Implied</th><th>Gap</th></tr></thead><tbody>${a.map(p=>{
-  let l=lineFor(p),diff=gap(p),t=l?l.source+' · '+(dayET(l.at)===dayET()?fmtTime(l.at)+' ET':new Date(l.at).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/New_York'})):'';
-  return `<tr><td>${miniPerson(p)}</td><td>${pct1(preProb(p))}<small class="compactOnly">${american(preProb(p))} fair</small></td><td>${american(preProb(p))}</td><td><button class="quote" data-entry="${esc(p.key)}" aria-label="${esc(book+' odds for '+p.name)}">${l?printLine(l.v):'+ Add'}</button>${l?`<small title="${esc(stamp(l.at))}">${esc(t)}</small>`:''}</td><td>${l?pct1(implied(l.v)):'—'}</td><td class="${l?diff>=.05?'posVal':diff<=-.05?'negVal':'':'dim'}">${l?delta(diff):'—'}${l?`<small class="compactOnly">${pct1(implied(l.v))} impl.</small>`:''}</td></tr>`
- }).join('')}</tbody></table>`
+ else if(lineSort!=='prob'){const priced=a.filter(anyLine);if(priced.length)a=priced}
+ if(lineSort==='prob')a.sort((p,q)=>preProb(q)-preProb(p));
+ else a.sort((p,q)=>+anyLine(q)-+anyLine(p)||(gap(q)-gap(p))||preProb(q)-preProb(p));
+ if(!a.length)return noData(lineSort==='watch'?'No watchlist players in upcoming games. Star a player to see them here.':'No matching pregame players. Adjust your filters or check back for the next slate.');
+ return `<div class="edgeList">${a.map(edgeRow).join('')}</div>`
 }
 function linesPage(){
- let pending=games.filter(g=>g.ps.some(canPrice));if(!pending.some(g=>g.k===lineGame))lineGame='';
- let n=allPlayers.filter(p=>canPrice(p)&&lineFor(p)).length;
- return `<div class="rowFlex stageHead"><div><h1>Sportsbook comparison</h1><p class="hint">Pregame anytime TD · ${n} ${esc(book)} lines</p></div><div class="optionRow">${selectBox('book','Sportsbook',Object.keys(books).map(b=>[b,b]),book)}<button class="secondary" data-entry="bulk">Paste lines</button>${service.odds?`<button class="primary" data-fetchlines ${requesting?'disabled':''}>${requesting?'Updating…':'Fetch lines'}</button>`:''}</div></div>
- <div class="explain"><p>${service.odds?'Updates come from The Odds API. Manual lines take priority.':'Add a price next to a player or paste a list. Automatic odds aren’t connected.'} ${book==='FanDuel'?`<a href="${cash}" target="_blank" rel="noopener noreferrer">View FanDuel NFL ↗</a>`:''}</p><p class="hint">Gap is the model chance minus the implied chance in percentage points. Color marks differences of at least 5 points. Prices include the book’s margin and can change.</p>
- ${service.odds?`${!service.open&&!paired&&!oddsCode?'<input type="password" autocomplete="off" id="oddsCode" placeholder="Board pairing code" aria-label="Odds pairing code">':''}<label class="hint"><input type="checkbox" id="lineAuto" ${lineAuto?'checked':''}> Refresh every 15 minutes while Odds is open</label>`:''}${lineStatus?`<p class="hint">${esc(lineStatus)}</p>`:''}</div>
- <div class="optionRow subhead"><input type="search" id="lineSearch" placeholder="Search players or teams" aria-label="Search odds" value="${esc(lineSearch)}">${selectBox('lineGame','Filter odds by game',[['','All games'],...pending.map(g=>[g.k,g.away+' @ '+g.home])],lineGame)}${selectBox('lineSort','Order odds',[['gap','Largest gap'],['cross','Compare books'],['prob','TD chance'],['priced','Entered lines'],['watch','Watchlist']],lineSort)}</div><div class="report" id="oddsList">${oddsTable()}</div>`
+ let priceable=games.filter(g=>g.ps.some(canPrice)),withLines=priceable.filter(g=>g.ps.some(p=>canPrice(p)&&anyLine(p)));
+ let pending=withLines.length?withLines:priceable;if(!pending.some(g=>g.k===lineGame))lineGame='';
+ if(!['gap','prob','watch'].includes(lineSort))lineSort='gap';
+ let n=0,used=new Set();for(const p of allPlayers)if(canPrice(p))for(const b of Object.keys(books))if(lineFor(p,b)){n++;used.add(b)}
+ let t=feedStamp(),when=t?(dayET(t)===dayET()?fmtTime(t)+' ET':new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/New_York'})):'';
+ let summary=n?`${n} lines from ${used.size} book${used.size>1?'s':''}${when?' · updated '+when:''}`:service.odds?'No lines yet. Tap Fetch lines.':'Add prices by hand';
+ let warn=lineStatus&&/unavailable|Check|Enter|No new/.test(lineStatus);
+ return `<div class="rowFlex stageHead oddsHead"><div><h1>Sportsbook comparison</h1><p class="hint">Pregame anytime TD · best price across books</p></div><div class="optionRow">${service.odds?`<button class="primary" data-fetchlines ${requesting?'disabled':''}>${requesting?'Updating…':'Fetch lines'}</button>`:''}<button class="secondary" data-entry="bulk">Paste lines</button></div></div>
+ <details class="explain oddsInfo"><summary><span class="liveDot ${t?'on':''}"></span>${esc(summary)}<span class="more">How it works</span></summary>
+ <p>${service.odds?'Lines come from The Odds API for FanDuel, DraftKings and BetMGM. Manual lines take priority.':'Add a price next to a player or paste a list. Automatic odds aren’t connected.'} <a href="${cash}" target="_blank" rel="noopener noreferrer">View FanDuel NFL ↗</a></p>
+ <p class="hint">Green marks the best price for each player. The bar shows the book’s chance (gray tick) against the model’s chance (dot), and the gap is the difference in percentage points, measured against the best price. Prices include the book’s margin and can change.</p>
+ <div class="optionRow">${selectBox('book','Book for pasted lines',Object.keys(books).map(b=>[b,b]),book)}</div>
+ ${service.odds?`${!service.open&&!paired&&!oddsCode?'<input type="password" autocomplete="off" id="oddsCode" placeholder="Board pairing code" aria-label="Odds pairing code">':''}<label class="hint"><input type="checkbox" id="lineAuto" ${lineAuto?'checked':''}> Refresh every 15 minutes while Odds is open</label>`:''}${lineStatus&&!warn?`<p class="hint">${esc(lineStatus)}</p>`:''}</details>
+ ${warn?`<p class="hint warnLine" role="status">${esc(lineStatus)}</p>`:''}
+ <div class="optionRow subhead oddsFilters"><input type="search" id="lineSearch" placeholder="Search players or teams" aria-label="Search odds" value="${esc(lineSearch)}">${selectBox('lineGame','Filter odds by game',[['',withLines.length?'All games with lines':'All games'],...pending.map(g=>[g.k,g.away+' @ '+g.home])],lineGame)}${selectBox('lineSort','Order odds',[['gap','Largest gap'],['prob','TD chance'],['watch','Watchlist']],lineSort)}</div><div class="report edgeWrap" id="oddsList">${oddsTable()}</div>`
 }
 async function pullLines(){
  if(!service.odds||requesting)return;
