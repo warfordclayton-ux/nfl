@@ -219,7 +219,7 @@ async function serveGame(request, ctx) {
 }
 
 // /api/news -> latest NFL news from ESPN's free public feed (where Adam Schefter publishes), trimmed to
-// headline, summary, byline, time and the article's espn.com link. Cached 15 min.
+// headline, summary, byline, time and the article's espn.com link. Cached 25 s.
 async function serveNews(request, ctx) {
   const u = new URL(request.url);
   const cache = caches.default;
@@ -234,7 +234,7 @@ async function serveNews(request, ctx) {
   const items = (d.articles || []).map(a => ({ h: S(a.headline, 160), d: S(a.description, 300), by: S(a.byline, 60),
     at: S(a.published, 30), type: S(a.type, 20), url: safe((((a.links || {}).web) || {}).href || "") })).filter(a => a.h);
   const res = new Response(JSON.stringify({ ok: true, items }), { headers: { "content-type": "application/json",
-    "cache-control": "public, max-age=900", "access-control-allow-origin": "*", "x-data-fetched": new Date().toISOString() } });
+    "cache-control": "public, max-age=25", "access-control-allow-origin": "*", "x-data-fetched": new Date().toISOString() } });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
