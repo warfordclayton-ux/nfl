@@ -2587,7 +2587,7 @@ function newsFeed(n,f){
  const pick=all.slice(0,n);
  if(!pick.length)return `<p class="hint">${f==='sch'?'No Schefter stories in the feed right now.':f==='inj'?'No injury news in the feed right now.':'No news in the feed right now.'}</p>`;
  const okUrl=u=>{try{let x=new URL(u);return x.protocol==='https:'&&/(^|\.)espn\.com$/.test(x.hostname)}catch{return false}};
- return pick.map(a=>`<article class="newsItem">${sch(a)?'<span class="flag scored">Schefter</span>':INJ.test(a.h+' '+a.d)?'<span class="flag">Injury</span>':''}<h4>${okUrl(a.url)?`<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.h)}</a>`:esc(a.h)}</h4>${a.d?`<p>${esc(a.d)}</p>`:''}<small>${esc([a.by,a.at?stamp(a.at):''].filter(Boolean).join(' · '))}</small></article>`).join('');
+ return pick.map(a=>`<article class="newsItem">${sch(a)?'<span class="flag scored">Schefter</span>':''}<h4>${okUrl(a.url)?`<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.h)}</a>`:esc(a.h)}</h4>${a.d?`<p>${esc(a.d)}</p>`:''}<small>${esc([a.by,a.at?stamp(a.at):''].filter(Boolean).join(' · '))}</small></article>`).join('');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tab-newsf],[data-newsf]');if(!b)return;const v=b.dataset.newsf||b.dataset.tabNewsf;if(v&&v!==newsFilter){newsFilter=v;drawWeeks()}});
 async function fetchNews(){
