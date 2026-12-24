@@ -239,6 +239,24 @@ async function serveNews(request, ctx) {
   return res;
 }
 
+// TEMP probe: what ESPN's core odds API returns for one game (providers and prop bets)
+async function probeProps(request) {
+  const u = new URL(request.url), ev = u.searchParams.get("event") || "";
+  if (!/^\d{6,12}$/.test(ev)) return json({ ok: false, error: "bad event" }, 400);
+  const base = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/" + ev + "/competitions/" + ev + "/odds";
+  const get = async url => { const r = await fetch(url, { headers: { accept: "application/json" } }); return { status: r.status, body: r.ok ? await r.json() : null }; };
+  const odds = await get(base + "?limit=50");
+  const items = ((odds.body && odds.body.items) || []).map(o => ({ id: o.provider && o.provider.id, name: o.provider && o.provider.name, ref: o.$ref }));
+  const out = { ok: true, oddsStatus: odds.status, providers: items, props: {} };
+  for (const it of items.slice(0, 6)) {
+    if (!it.id) continue;
+    const pb = await get(base + "/" + it.id + "/propBets?limit=1000");
+    const b = pb.body || {};
+    out.props[it.id] = { status: pb.status, count: b.count, sample: (b.items || []).slice(0, 4) };
+  }
+  return json(out);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
@@ -253,6 +271,10 @@ export default {
     if (path === "/api/game") {
       try { return await serveGame(request, ctx); }
       catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 502); }
+    }
+    if (path === "/api/props-probe") {
+      try { return await probeProps(request); }
+      catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 502); }
     }
     if (path.startsWith("/td-plus/")) return json({ ok: false, error: "optional server not set up" }, 404);
     if (path === "/api/news") {
