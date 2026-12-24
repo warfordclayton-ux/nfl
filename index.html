@@ -1183,6 +1183,14 @@ main.enter>*:nth-child(3){animation-delay:.04s}
 .shareBox a.secondary{text-decoration:none;display:inline-flex;align-items:center;padding:.55rem .95rem;border-radius:.6rem}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
+.insiders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin:.4rem 0 1.2rem}
+.insider{display:flex;align-items:center;gap:.75rem;padding:.85rem 1rem;border-radius:1rem;background:var(--panel);border:1px solid var(--outline);color:var(--fg);text-decoration:none;min-width:0}
+.insider:hover{border-color:var(--blue)}
+.insider .xBadge{flex:none;width:2.4rem;height:2.4rem;border-radius:50%;display:grid;place-items:center;background:#000;color:#fff;font-weight:800;font-size:1.05rem;border:1px solid #ffffff30}
+.insider b{display:block;font-size:.98rem}.insider small{display:block;color:var(--muted);font-size:.76rem}
+.insider .go{margin-left:auto;display:flex;align-items:center;gap:.2rem;color:var(--blue);font-weight:700;font-size:.8rem;white-space:nowrap}
+.newsHead{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+@media(max-width:560px){.insiders{grid-template-columns:1fr}}
 /* XMAS-START */
 /* ===== Holiday theme (Dec 24-26 ET, or ?xmas=1). Everything below only applies under html.xmas ===== */
 html.xmas{
@@ -1324,7 +1332,7 @@ html.xmas footer .xBye{color:var(--xGold);font-weight:700}
       <button data-nav="saved"><span data-icon="star"></span>Tracker<span id="nSaved" hidden></span></button>
       <button data-nav="lines"><span data-icon="odds"></span>Odds</button>
       <button data-nav="lab"><span data-icon="pulse"></span>Insights</button>
-      <button data-nav="weeks"><span data-icon="time"></span>Weeks</button>
+      <button data-nav="weeks"><span data-icon="bell"></span>News</button>
     </nav>
     <div class="headTools">
       <button class="sync" id="sync" aria-label="Refresh scores and weather" title="Refresh scores and weather"><span class="signal"></span><span id="synctext">Checking scores</span><span data-icon="refresh"></span></button>
@@ -2471,7 +2479,7 @@ function render(){
  $('footInfo').textContent=`NFL ${LIVE.meta.season} · ${weekLabel()} · All times Eastern`;
  if(viewGame){drawGame();return}
  if(special){drawStudio();return}
- $('boardTitle').textContent=tab==='games'?weekLabel()+' games':tab==='saved'?'My watchlist':tab==='weeks'?'Past weeks':'Anytime TD rankings';
+ $('boardTitle').textContent=tab==='games'?weekLabel()+' games':tab==='saved'?'My watchlist':tab==='weeks'?'News':'Anytime TD rankings';
  drawRecap();
  for(const id of ['chips','activeToggle','matchbox','sortbox','fold','resultCount'])$(id).closest('.controls,.titleBox')&&($(id).style.display=tab==='weeks'?'none':'');
  $('q').closest('.titleRight').style.display=tab==='weeks'?'none':'';
@@ -2569,6 +2577,19 @@ function newsList(n){
  const okUrl=u=>{try{let x=new URL(u);return x.protocol==='https:'&&/(^|\.)espn\.com$/.test(x.hostname)}catch{return false}};
  return pick.map(a=>(a.url=okUrl(a.url)?a.url:'',a)).map(a=>`<article class="newsItem">${sch(a)?'<span class="flag scored">Schefter</span>':''}<h4>${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.h)}</a>`:esc(a.h)}</h4>${a.d?`<p>${esc(a.d)}</p>`:''}<small>${esc([a.by,a.at?stamp(a.at):''].filter(Boolean).join(' · '))}</small></article>`).join('');
 }
+let newsFilter='all';
+function newsFeed(n,f){
+ if(!NEWS){fetchNews();return `<p class="hint">${newsLoading?'Loading the latest news…':'News is unavailable right now.'}</p>`}
+ const sch=a=>/schefter/i.test(a.by);
+ let all=NEWS.filter(a=>a.type!=='Media').sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
+ if(f==='inj')all=all.filter(a=>INJ.test(a.h+' '+a.d));
+ if(f==='sch')all=all.filter(sch);
+ const pick=all.slice(0,n);
+ if(!pick.length)return `<p class="hint">${f==='sch'?'No Schefter stories in the feed right now.':f==='inj'?'No injury news in the feed right now.':'No news in the feed right now.'}</p>`;
+ const okUrl=u=>{try{let x=new URL(u);return x.protocol==='https:'&&/(^|\.)espn\.com$/.test(x.hostname)}catch{return false}};
+ return pick.map(a=>`<article class="newsItem">${sch(a)?'<span class="flag scored">Schefter</span>':INJ.test(a.h+' '+a.d)?'<span class="flag">Injury</span>':''}<h4>${okUrl(a.url)?`<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.h)}</a>`:esc(a.h)}</h4>${a.d?`<p>${esc(a.d)}</p>`:''}<small>${esc([a.by,a.at?stamp(a.at):''].filter(Boolean).join(' · '))}</small></article>`).join('');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tab-newsf],[data-newsf]');if(!b)return;const v=b.dataset.newsf||b.dataset.tabNewsf;if(v&&v!==newsFilter){newsFilter=v;drawWeeks()}});
 async function fetchNews(){
  if(newsLoading||NEWS)return;newsLoading=true;
  try{let d=await jsonFeed('news');NEWS=Array.isArray(d.items)?d.items:[]}catch{NEWS=null}
@@ -2579,14 +2600,16 @@ function drawRecap(){
  let w=lastFullWeek(),W=w&&LIVE.archive[w];
  if(viewGame||tab!=='board'||!recapDay()||!W){el.hidden=true;el.innerHTML='';return}
  el.hidden=false;
- el.innerHTML=`<div class="recapHead"><div class="eyebrow">${ico('bolt')} Tuesday recap</div><h2>Week ${w} top performers</h2><p class="hint">${W.tds.length} players scored a touchdown across ${W.games.length} games. <button class="linkBtn" data-nav="weeks">All past weeks</button></p></div>
+ el.innerHTML=`<div class="recapHead"><div class="eyebrow">${ico('bolt')} Tuesday recap</div><h2>Week ${w} top performers</h2><p class="hint">${W.tds.length} players scored a touchdown across ${W.games.length} games. <button class="linkBtn" data-nav="weeks">News and past weeks</button></p></div>
  ${leaders(W,3)}<h3 class="groupTitle">Injury updates</h3><div class="panel news">${newsList(6)}</div><p class="hint">News from ESPN's NFL feed, with Adam Schefter's reports first.</p>`;
 }
 function drawWeeks(){
  const ws=archiveWeeks();
  if(!ws.length){$('list').innerHTML=`<div class="panel empty">${ico('calendar')}<h2>Loading past weeks</h2><p>The season data is still loading. This fills in once the model update finishes.</p></div>`;return}
  let open=$('list').querySelectorAll('details[open]').length?new Set(Array.from($('list').querySelectorAll('details[open]'),d=>d.dataset.week)):new Set([String(ws[0])]);
- let html=`<h2 class="groupTitle">Injury updates</h2><div class="panel news">${newsList(5)}</div><p class="hint">News from ESPN's NFL feed, with Adam Schefter's reports first. Past weeks show final scores, every anytime TD scorer and the week's top games.</p>`;
+ let html=`<div class="insiders"><a class="insider" href="https://x.com/AdamSchefter" target="_blank" rel="noopener noreferrer"><span class="xBadge">X</span><span><b>Adam Schefter</b><small>@AdamSchefter · ESPN</small></span><span class="go">Open feed ${ico('right')}</span></a><a class="insider" href="https://x.com/RapSheet" target="_blank" rel="noopener noreferrer"><span class="xBadge">X</span><span><b>Ian Rapoport</b><small>@RapSheet · NFL Network</small></span><span class="go">Open feed ${ico('right')}</span></a></div>
+ <div class="newsHead"><h2 class="groupTitle">Latest news</h2>${tabsOf('newsf',[['all','All'],['inj','Injuries'],['sch','Schefter']],newsFilter)}</div><div class="panel news">${newsFeed(12,newsFilter)}</div><p class="hint">Stories from ESPN's NFL feed, with Adam Schefter's reports marked. X doesn't let other sites show posts without a paid key, so the buttons above open each feed in the X app.</p>
+ <h2 class="groupTitle">Past weeks</h2><p class="hint">Final scores, every anytime TD scorer and each week's top games.</p>`;
  for(const w of ws){let W=LIVE.archive[w],cur=w===(LIVE.slateWeek||LIVE.meta.week);
   html+=`<details class="panel weekBox" data-week="${w}" ${open.has(String(w))?'open':''}><summary><b>Week ${w}${cur?' · in progress':''}</b><span class="muted">${W.games.length} games · ${W.tds.length} TD scorers</span>${ico('down')}</summary>
   ${weekScores(W)}${leaders(W,5)}${weekTds(W)}</details>`}
