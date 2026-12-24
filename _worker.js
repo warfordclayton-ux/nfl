@@ -296,7 +296,7 @@ async function serveOdds(request, env, ctx) {
       }
     }
   }
-  if (evErr) note.push(evErr);
+  if (evErr) note.push(evErr, "key length " + key.trim().length + (/^[a-f0-9]{32}$/i.test(key.trim()) ? ", key format ok" : ", key format unexpected"));
   return new Response(JSON.stringify({ ok: true, lines, games: soon.length, events: events.length, creditsLeft: left, note }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 
