@@ -2078,6 +2078,26 @@ function factor(r,w){ return Math.pow(Math.max(0.05,r),w); }
 const CAL_SINCE=Date.parse('2026-12-21T00:20:00Z');// picks saved after this already use the fix
 const CAL=[[0,0],[0.026,0.059],[0.072,0.123],[0.146,0.151],[0.247,0.237],[0.344,0.283],[0.444,0.34],[0.571,0.506],[0.744,0.662],[1,0.97]];
 function calib(p){if(!(p>0))return 0;for(let i=1;i<CAL.length;i++)if(p<=CAL[i][0]){const[a,b]=CAL[i-1],[c,d]=CAL[i];return b+(d-b)*(p-a)/(c-a)}return CAL[CAL.length-1][1]}
+// Game-day inactives confirmed at ESPN (team roster status, Dec 24 23:52 UTC) that the feeds may not show yet.
+const STATUS_PIN={'2026-16':{'Tank Dell|HOU':'OUT','Grant Calcaterra|PHI':'OUT'}},STATUS_PIN_AT=Date.parse('2026-12-24T23:52:00Z');
+// A player ruled out after the data was built leaves his volume behind: hand 85% of it to active teammates,
+// in proportion to what each already gets (targets to pass catchers, carries to running backs).
+function shareVacated(pool){
+ const KEEP=.85,teams={};
+ for(const p of pool)if(p.g)(teams[p.team+'|'+p.g.k]??=[]).push(p);
+ for(const k in teams){
+  const ps=teams[k],gone=ps.filter(p=>!p.active&&!['OUT','D'].includes(p._csvTag)&&((p.tpg||0)+(p.cpg||0))>=1);
+  if(!gone.length)continue;
+  const on=ps.filter(p=>p.active&&p.pos!=='qb'),sum=(list,key)=>list.reduce((s,p)=>s+(p[key]||0),0);
+  const add=(list,key,w,amt)=>{const tot=list.reduce((s,p)=>s+(w(p)||0),0);if(!tot||!amt)return;
+   for(const p of list){const sh=(w(p)||0)/tot;if(!sh)continue;const v=KEEP*amt*sh;p[key]=(p[key]||0)+v;(p._vac??={})[key]=((p._vac[key])||0)+v;p._vacFrom=gone.map(g=>g.name)}};
+  const wr=on.filter(p=>p.pos!=='rb'),rb=on.filter(p=>p.pos==='rb'),goneRb=gone.filter(p=>p.pos==='rb');
+  add(on,'tpg',p=>p.tpg,sum(gone,'tpg'));
+  add(wr,'rzTpg',p=>p.rzTpg||p.tpg*.05,sum(gone.filter(p=>p.pos!=='rb'),'rzTpg'));
+  add(rb,'cpg',p=>p.cpg,sum(goneRb,'cpg'));
+  add(rb,'rzCpg',p=>p.rzCpg||p.cpg*.05,sum(goneRb,'rzCpg'));
+ }
+}
 function compute(pl,pos,info){
   var a=CFG.avg[pos], w=CFG.w;
   var d=defMap[pl.opp]||{wr:a.defTd,rb:a.defTd,te:a.defTd,rz:CFG.lgRz,funnel:0};
@@ -2402,8 +2422,9 @@ function rebuild(){
   const g={...gm,score,box,live:score?.state==='in',total:{},ps:[],ko:kickoffMs(gm.day,gm.time)||Infinity};g.final=curGameStatus(g)==='final';
   byGame.set(g.k,g)
  }
+ const pool=[];
  for(const ps of POS)for(let p of parsePlayers(CSV[ps],ps)){
-  p.pos=ps;const recorded=LIVE.info[p.name+'|'+p.team];
+  p.pos=ps;p._csvTag=p.tag||'';const recorded=LIVE.info[p.name+'|'+p.team];
   const x=recorded&&LIVE.games.some(g=>[g.home,g.away].includes(p.team)&&[g.home,g.away].includes(p.opp))?recorded:{};
   p.x=x;p.key=keyFor(p);
   if(!custom[ps]&&x.id&&snapshot.injuryUpdates&&Object.hasOwn(snapshot.injuryUpdates,x.id)){
@@ -2414,9 +2435,15 @@ function rebuild(){
    if(gi){const t=espnTag(gi.st);
     if(t!==before){p.tag=t;p.active=!['OUT','D'].includes(t);p.statusChange={from:before,to:t,part:gi?.part||'',at:gi?.at||0}}}
   }
+  const pin=!custom[ps]&&STATUS_PIN[LIVE.meta.season+'-'+LIVE.meta.week]?.[p.team+'|'+p.name];
+  if(pin&&pin!==(p.tag||'')){const before=p.tag||'';p.tag=pin;p.active=!['OUT','D'].includes(pin);p.statusChange={from:before,to:pin,part:'Inactive',at:STATUS_PIN_AT}}
   let g=byGame.get(gameKeyFor(p,x))||[...byGame.values()].find(g=>[g.away,g.home].includes(p.team)&&[g.away,g.home].includes(p.opp));
   if(!g){let k='|'+[p.team,p.opp].sort().join('|');g=byGame.get(k)||{k,home:k.split('|')[2],away:k.split('|')[1],day:'',time:'',total:{},ps:[],ko:Infinity};byGame.set(k,g)}
-  p.g=g;p._c=compute(p,ps,x);
+  p.g=g;pool.push(p)
+ }
+ shareVacated(pool);
+ for(const p of pool){const ps=p.pos,x=p.x,g=p.g;
+  p._c=compute(p,ps,x);
   p._live=g.live||g.final?liveFor(p,x):null;
   if(p._live||g.final){
    let c=p._c,defaultModel=!Object.keys(custom).length&&Object.keys(W_DEFAULT).every(k=>CFG.w[k]===W_DEFAULT[k]);
