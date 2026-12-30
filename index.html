@@ -1366,6 +1366,24 @@ html.xmas footer .xBye{color:var(--xGold);font-weight:700}
  .edgeRow{padding:.7rem .75rem}
  .edgeRow .face{display:inline-flex!important}
 }
+/* LEARN-START */
+.learnCard{padding:14px 16px;margin-bottom:14px}
+.lnHead{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
+.lnHead h3{margin:0 0 2px}
+.lnBadge{flex:none;font-size:12px;font-weight:700;padding:5px 9px;border-radius:999px;background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good);white-space:nowrap}
+.lnRows{display:grid;gap:10px;margin:12px 0 6px}
+.lnRow{display:grid;grid-template-columns:minmax(110px,1.1fr) 2fr 96px;gap:10px;align-items:center}
+.lnLab b{display:block;font-size:14px}.lnLab small{opacity:.65;font-size:12px}
+.lnBars{display:grid;gap:3px}.lnBars span{display:block;height:7px;border-radius:4px;background:color-mix(in srgb,currentColor 10%,transparent);overflow:hidden}
+.lnBars i{display:block;height:100%;width:var(--w);border-radius:4px}
+.lnOld i{background:color-mix(in srgb,currentColor 38%,transparent)}.lnNew i{background:var(--good)}
+.lnWord{font-size:12px;font-weight:600;opacity:.75;text-align:right}.lnWord.up{color:var(--good);opacity:1}.lnWord.down{color:#f0a050;opacity:1}
+.dot.lo{background:color-mix(in srgb,currentColor 38%,transparent)}.dot.ln{background:var(--good)}
+.lnPos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.lnPos small{opacity:.65;margin-right:4px}
+.lnChip{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,currentColor 10%,transparent)}
+.lnChip.up{color:var(--good)}.lnChip.down{color:#f0a050}
+@media(max-width:560px){.lnRow{grid-template-columns:1fr 1.3fr}.lnWord{grid-column:2;text-align:left;margin-top:-4px}.lnHead{flex-direction:column}}
+/* LEARN-END */
 </style>
 </head>
 <body>
@@ -2011,7 +2029,13 @@ self.onmessage=async event=>{
 </script>
 <script>
 'use strict';
+/*TUNE-START*/var TUNE={"w":{"vol":0.585,"rz":0.317,"form":0.086,"def":0.404,"tot":0.983,"sch":1},"k":{"qb":1.05,"rb":0.976,"wr":0.979,"te":0.856},"cal":[-0.0102,1.0117],"through":16,"made":"2026-12-30T13:36:44.083Z"};/*TUNE-END*/
+// Weekly learning: the Tuesday job refits the weights, a per-position scale and the calibration from every finished week
+// (recent weeks count more) and writes them into TUNE above. ?tune=0 shows the board without it.
+if(typeof location!=='undefined'&&/[?&]tune=0/.test(location.search))TUNE=null;
+if(typeof window!=='undefined'&&window.__noTune)TUNE=null;
 var W_DEFAULT={ rz:0.55, vol:0.15, def:0.6, tot:1.0, form:0.30, sch:1.0 };
+if(TUNE&&TUNE.w)for(var _k in W_DEFAULT)if(Number.isFinite(TUNE.w[_k]))W_DEFAULT[_k]=TUNE.w[_k];
 var CFG = {
   base:{ wr:0.35, rb:0.47, te:0.28, qb:0.15 },
   avg:{
@@ -2077,7 +2101,7 @@ function factor(r,w){ return Math.pow(Math.max(0.05,r),w); }
 // counting listed players who did not play as no TD. Fitted on the rebuilt weeks; tested week by week on unseen weeks.
 const CAL_SINCE=Date.parse('2026-12-21T00:20:00Z');// picks saved after this already use the fix
 const CAL=[[0,0],[0.026,0.059],[0.072,0.123],[0.146,0.151],[0.247,0.237],[0.344,0.283],[0.444,0.34],[0.571,0.506],[0.744,0.662],[1,0.97]];
-function calib(p){if(!(p>0))return 0;for(let i=1;i<CAL.length;i++)if(p<=CAL[i][0]){const[a,b]=CAL[i-1],[c,d]=CAL[i];return b+(d-b)*(p-a)/(c-a)}return CAL[CAL.length-1][1]}
+function calib(p){if(!(p>0))return 0;if(TUNE&&TUNE.cal){const z=Math.log(Math.min(.999,p)/(1-Math.min(.999,p)));return 1/(1+Math.exp(-(TUNE.cal[0]+TUNE.cal[1]*z)))}for(let i=1;i<CAL.length;i++)if(p<=CAL[i][0]){const[a,b]=CAL[i-1],[c,d]=CAL[i];return b+(d-b)*(p-a)/(c-a)}return CAL[CAL.length-1][1]}
 // Game-day inactives confirmed at ESPN (team roster status, Dec 24 23:52 UTC) that the feeds may not show yet.
 const STATUS_PIN={'2026-16':{'Tank Dell|HOU':'OUT','Grant Calcaterra|PHI':'OUT'}},STATUS_PIN_AT=Date.parse('2026-12-24T23:52:00Z');
 // A player ruled out after the data was built leaves his volume behind: hand 85% of it to active teammates,
@@ -2122,9 +2146,14 @@ function compute(pl,pos,info){
   }
   var schMult=sf?factor(sf.fit,w.sch):1;
   var core=CFG.base[pos]*oppMult*defMult*totMult;
-  var lam=Math.max(0.02,Math.min(2.0,core*schMult));
-  var lam0=Math.max(0.02,Math.min(2.0,core));
-  return {lam:lam,raw:1-Math.exp(-lam),prob:calib(1-Math.exp(-lam)),prob0:calib(1-Math.exp(-lam0)),oppMult:oppMult,defMult:defMult,totMult:totMult,
+  var lk=(TUNE&&TUNE.k&&TUNE.k[pos])||1;   // weekly learned scale for this position (1 = untouched)
+  var lam=Math.max(0.02,Math.min(2.0,core*schMult*lk));
+  var lam0=Math.max(0.02,Math.min(2.0,core*lk));
+  var L=function(v){return Math.log(Math.max(0.05,v))};
+  // the model's raw inputs, kept so the weekly learning step can refit the weights
+  var fx={b:Math.log(CFG.base[pos]),vol:L(volRaw),rz:L(rzRaw),form:L(pl.tdRate/a.form),def:L(defAllow/a.defTd)+0.5*L(rzDef/CFG.lgRz),
+    fun:sign*(d.funnel||0),tot:L(pl.total/CFG.avgTotal),sch:sf?L(sf.fit):0};
+  return {lam:lam,raw:1-Math.exp(-lam),prob:calib(1-Math.exp(-lam)),prob0:calib(1-Math.exp(-lam0)),fx:fx,oppMult:oppMult,defMult:defMult,totMult:totMult,
     volMult:volMult,rzMult:rzMult,formMult:formMult,defAllow:defAllow,funnel:d.funnel||0,rzDef:rzDef,
     tdMult:tdMult,funMult:funMult,rzMultD:rzMultD,schMult:schMult,sf:sf};
 }
@@ -3218,16 +3247,32 @@ function reportPage(){
  const within=bands.map(([lo,hi,l])=>[l,rows.filter(r=>r.pre>=lo&&r.pre<hi)]);
  const top=rows.filter(r=>r.pre>=.5),tt=measure(top);
  const rebuilt=weeks.filter(w=>all.some(r=>r.wk===w&&r.src==='rebuilt')),saved=weeks.filter(w=>!rebuilt.includes(w));
- let body=`<div class="subhead rowFlex"><h2>Model report card · ${RC.season||''}</h2><div class="optionRow">${tabsOf('rcmode',[['new','With today’s fix'],['old','Original odds']],rcMode)}${selectBox('rcWeek','Week',[['','All weeks'],...weeks.map(w=>[w,'Week '+w])],rcWeek)}${selectBox('rcPos','Position',positions,rcPos)}</div></div>
- <div class="reportStats">${stat('Actually scored',pct1(t.actual),t.hits+' of '+t.n+' picks')}${stat('Model expected',pct1(t.avg),t.n?t.sum.toFixed(0)+' scorers':'—')}${stat('50%+ picks',pct1(tt.actual),tt.n?tt.hits+' of '+tt.n+' scored':'None')}${stat('Brier score',t.n?t.brier.toFixed(3):'—','Lower is better')}</div><p class="hint">${rcMode==='new'?'Today’s fix adjusts each chance to match how often that range really scored. Each week here is graded with a fix built only from the weeks before it, so this is a fair test. Switch to Original odds to see the board before the fix.':'These are the odds the board showed before the Dec 21 fix.'} ${rows.filter(r=>r.dnp).length} listed players who did not play count as no TD.</p>`;
+ let body=`<div class="subhead rowFlex"><h2>Model report card · ${RC.season||''}</h2><div class="optionRow">${tabsOf('rcmode',[['new','With learning'],['old','Original odds']],rcMode)}${selectBox('rcWeek','Week',[['','All weeks'],...weeks.map(w=>[w,'Week '+w])],rcWeek)}${selectBox('rcPos','Position',positions,rcPos)}</div></div>
+ ${learnPanel()}<div class="reportStats">${stat('Actually scored',pct1(t.actual),t.hits+' of '+t.n+' picks')}${stat('Model expected',pct1(t.avg),t.n?t.sum.toFixed(0)+' scorers':'—')}${stat('50%+ picks',pct1(tt.actual),tt.n?tt.hits+' of '+tt.n+' scored':'None')}${stat('Brier score',t.n?t.brier.toFixed(3):'—','Lower is better')}</div><p class="hint">${rcMode==='new'?'Each week here is graded with what the model had learned from the weeks before it only, so this is a fair test. Switch to Original odds to see the hand-set model.':'These are the hand-set model’s odds, before any learning.'} ${rows.filter(r=>r.dnp).length} listed players who did not play count as no TD.</p>`;
  if(!rows.length)return body+noData('No graded picks match these filters.');
  body+=calBars(within);
  const wkPairs=weeks.filter(w=>!rcWeek||w==rcWeek).map(w=>['Week '+w,rows.filter(r=>r.wk===w)]);
  body+=`<div class="reports">${summaryTable('Position',positions.slice(1).map(([ps,l])=>[l,rows.filter(r=>r.pos===ps)]))}${summaryTable('Week',wkPairs)}</div>`;
  const best=weeks.filter(w=>!rcWeek||w==rcWeek).slice().reverse().map(w=>{let ps=rows.filter(r=>r.wk===w).sort((a,b)=>b.pre-a.pre).slice(0,10),h=ps.filter(r=>r.st.td>0).length;return ps.length?`<details class="rcWeek"><summary><b>Week ${w}</b> · top 10 picks went ${h} for 10</summary><div class="report"><table><tbody>${ps.map(r=>`<tr><td>${esc(r.name)}<small>${esc(r.team)} vs ${esc(r.opp)} · ${r.pos.toUpperCase()}</small></td><td>${pct1(r.pre)}</td><td class="${r.st.td>0?'posVal':'dim'}">${r.st.td>0?'✓ '+r.st.td+' TD':r.dnp?'Did not play':'✗'}</td></tr>`).join('')}</tbody></table></div></details>`:''}).join('');
  body+=`<div class="subhead"><h2>Top 10 picks by week</h2></div>${best}`;
- body+=`<details class="explain"><summary>Where these numbers come from</summary><p class="hint">${rebuilt.length?'Weeks '+rebuilt[0]+' to '+rebuilt[rebuilt.length-1]+' are rebuilt: the model was rerun for each week using only rosters, stats, injuries and schedules from before that week kicked off, so nothing it learned later leaks in. Scheme and play-by-play tweaks are left out of the rebuild. ':''}${saved.length?'Weeks '+saved.join(', ')+' come from the pregame board this device saved. ':''}A pick counts as scored with at least one rushing or receiving TD. Players the board listed who did not play that week count as no TD, since a bet on them would lose or be voided. The fix was built from weeks 2 to 14; With today’s fix grades weeks 6 onward, each using only earlier weeks.</p></details>`;
+ body+=`<details class="explain"><summary>Where these numbers come from</summary><p class="hint">${rebuilt.length?'Weeks '+rebuilt[0]+' to '+rebuilt[rebuilt.length-1]+' are rebuilt: the model was rerun for each week using only rosters, stats, injuries and schedules from before that week kicked off, so nothing it learned later leaks in. Scheme and play-by-play tweaks are left out of the rebuild. ':''}${saved.length?'Weeks '+saved.join(', ')+' come from the pregame board this device saved. ':''}A pick counts as scored with at least one rushing or receiving TD. Players the board listed who did not play that week count as no TD, since a bet on them would lose or be voided. With learning grades weeks 6 onward, each using only what was learned from earlier weeks.</p></details>`;
  return body
+}
+function learnPanel(){
+ if(!learnPanel.j){if(!learnPanel.busy){learnPanel.busy=1;fetch('/model-tune.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{learnPanel.j=j}).catch(()=>{learnPanel.j={failed:1}}).finally(()=>{if(tab==='lab'&&section==='report')drawStudio()})}return ''}
+ const j=learnPanel.j;if(j.failed||!j.tune)return '';
+ const H=j.history||[],wins=H.filter(h=>h.learned<h.before).length,n=H.reduce((s,h)=>s+h.n,0);
+ const imp=n?(H.reduce((s,h)=>s+(h.before-h.learned)*h.n,0)/H.reduce((s,h)=>s+h.before*h.n,0))*100:0;
+ const rows=[['vol','Volume','targets and carries'],['rz','Red-zone role','looks near the goal line'],['form','Recent TD rate','touchdowns per game so far'],['def','Matchup','what the defense allows'],['tot','Game total','the betting total for the game']];
+ const word=(a,b)=>b>a*1.25?'counts more':b<a*.8?'counts less':'about the same';
+ const mx=Math.max(1.2,...rows.map(([k])=>Math.max(j.tune.w[k],j.defaults[k])));
+ const bar=v=>`<i style="--w:${Math.min(100,v/mx*100)}%"></i>`;
+ const pos=Object.entries(j.tune.k).map(([p,k])=>{const d=Math.round((k-1)*100);return `<span class="lnChip ${d>0?'up':d<0?'down':''}">${p.toUpperCase()} ${d>0?'+':''}${d}%</span>`}).join('');
+ return `<section class="report learnCard"><div class="lnHead"><div><h3>What the model learned</h3><p class="hint">Every Tuesday it grades its picks against who actually scored, then retunes itself. Through Week ${j.through} · ${j.on?'in use on the board':'paused: it was not beating the old model lately'}</p></div><span class="lnBadge">Better in ${wins} of ${H.length} weeks</span></div>
+ <div class="lnRows">${rows.map(([k,l,d])=>{const a=j.defaults[k],b=j.tune.w[k];return `<div class="lnRow"><div class="lnLab"><b>${l}</b><small>${d}</small></div><div class="lnBars"><span class="lnOld">${bar(a)}</span><span class="lnNew">${bar(b)}</span></div><div class="lnWord ${b>a*1.25?'up':b<a*.8?'down':''}">${word(a,b)}</div></div>`}).join('')}</div>
+ <p class="rcLegend"><span><i class="dot lo"></i>Hand-set</span><span><i class="dot ln"></i>Learned</span></p>
+ <div class="lnPos"><small>Position scale</small>${pos}</div>
+ <p class="hint">Graded week by week on games it had not seen, the learned model's misses were ${imp.toFixed(1)}% smaller than the old model's. Recent weeks count most, and each change is pulled back toward the hand-set values, so one odd week can only nudge it. Your own slider settings still win.</p></section>`
 }
 function researchPage(){
  const pages={report:['Report card',reportPage],accuracy:['Accuracy',accuracyPage],compare:['Compare',comparePage],red:['Red zone',redPage],defense:['Defense',defensePage],injuries:['Injuries',injuryPage]};

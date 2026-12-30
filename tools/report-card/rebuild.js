@@ -41,11 +41,12 @@ async function get(u, optional) {
   const actual = w => { const m = {}, I = idx('stats', 'player_id'); for (const r of tab.stats.rows) if (r[idx('stats', 'season')] === SEASON && +r[idx('stats', 'week')] === w && r[idx('stats', 'season_type')] === 'REG') m[r[I]] = (+r[idx('stats', 'rushing_tds')] || 0) + (+r[idx('stats', 'receiving_tds')] || 0); return m; };
   const vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/fetch|network|Not implemented/i.test(e.message)) console.log('page error', e.message); });
   const dom = new JSDOM(html, { url: 'https://example.test/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) {
-    w.matchMedia = () => ({ matches: false, addEventListener() {} }); w.fetch = () => Promise.reject(Error('offline')); w.Worker = undefined; } });
+    w.__noTune = 1; w.matchMedia = () => ({ matches: false, addEventListener() {} }); w.fetch = () => Promise.reject(Error('offline')); w.Worker = undefined; } });
   const win = dom.window; win.scrollTo = () => {};
   await new Promise(r => setTimeout(r, 1500));
   const col = (f, c) => idx(f, c);
-  const out = { made: new Date().toISOString(), season: +SEASON, calFrom: 6, weeks: {} };
+  const FX = [];
+  const out = { made: new Date().toISOString(), season: +SEASON, calFrom: 6, fix: 'learned', weeks: {} };
   for (const w of weeks) {
     const F = { roster: filt('rw', r => r[col('rw', 'season')] === SEASON && +r[col('rw', 'week')] === w),
       stats: filt('stats', r => r[col('stats', 'season')] === SEASON && +r[col('stats', 'week')] < w), prev: raw.prev, sched: schedFor(w),
@@ -58,20 +59,34 @@ async function get(u, optional) {
     win.eval('ingest(window.__p);SCORES={};LIVEBOX={};FINALBOX={};rebuild();');
     const act = actual(w), P = [];
     for (const p of win.eval('allPlayers')) { if (!p.active) continue; const id = p.x && p.x.id, pr = Math.round((p._c.raw ?? p._c.prob) * 1000);
-      P.push([p.name, p.team, p.opp, p.pos.toUpperCase(), pr, id && id in act ? act[id] : -1, null]); }
+      const row = [p.name, p.team, p.opp, p.pos.toUpperCase(), pr, id && id in act ? act[id] : -1, null]; P.push(row);
+      FX.push({ w, pos: p.pos, row, y: row[5] > 0 ? 1 : 0, f: p._c.fx }); }
     out.weeks[w] = { day, games: d.games.length, players: P };
     console.log('week', w, P.length, 'picks');
   }
-  // the fix, fitted only on earlier weeks, graded on each week from 6 on (same method as the live board's correction)
-  const K = [0, .05, .1, .15, .2, .3, .4, .5, .65, 1], n0 = 60;
-  const fit = R => { let pts = []; for (let i = 0; i < K.length - 1; i++) { const a = R.filter(r => r.p >= K[i] && r.p < (i === K.length - 2 ? 1.01 : K[i + 1])); if (!a.length) continue;
-      const x = a.reduce((s, r) => s + r.p, 0) / a.length, y = (a.reduce((s, r) => s + r.y, 0) + n0 * x) / (a.length + n0); pts.push({ x, y, n: a.length + n0 }); }
-    let st = []; for (const p of pts) { st.push({ ...p }); while (st.length > 1 && st.at(-2).y > st.at(-1).y) { const b = st.pop(), a = st.pop(); st.push({ x: (a.x * a.n + b.x * b.n) / (a.n + b.n), y: (a.y * a.n + b.y * b.n) / (a.n + b.n), n: a.n + b.n }); } }
-    return [[0, 0], ...st.map(p => [p.x, p.y]), [1, Math.max(st.at(-1).y, .97)]]; };
-  const ap = (m, p) => { for (let i = 1; i < m.length; i++) if (p <= m[i][0]) { const [a, b] = m[i - 1], [c, d] = m[i]; return b + (d - b) * (p - a) / (c - a || 1); } return m.at(-1)[1]; };
-  const all = []; for (const w in out.weeks) for (const p of out.weeks[w].players) all.push({ w: +w, p: p[4] / 1000, y: p[5] > 0 ? 1 : 0 });
-  for (const w in out.weeks) if (+w >= 6) { const m = fit(all.filter(r => r.w < +w)); for (const p of out.weeks[w].players) p[6] = Math.round(ap(m, p[4] / 1000) * 1000); }
+  // Weekly learning: refit the weights, a scale per position and the calibration on every graded week
+  // (recent weeks count more). Each week from 6 on is also graded with a fit made only from the weeks
+  // before it, so the report card's "with learning" view never sees the answers.
+  const { learn, predict, score } = require('./learn.js');
+  const CAL = [[0,0],[0.026,0.059],[0.072,0.123],[0.146,0.151],[0.247,0.237],[0.344,0.283],[0.444,0.34],[0.571,0.506],[0.744,0.662],[1,0.97]];
+  const ap = p => { for (let i = 1; i < CAL.length; i++) if (p <= CAL[i][0]) { const [a, b] = CAL[i - 1], [c, d] = CAL[i]; return b + (d - b) * (p - a) / (c - a); } return 0.97; };
+  const rows = FX.map(r => ({ w: r.w, pos: r.pos, y: r.y, f: r.f, row: r.row })), history = [];
+  for (const w of Object.keys(out.weeks).map(Number).filter(w => w >= 6)) {
+    const t = learn(rows, w), te = rows.filter(r => r.w === w);
+    for (const r of te) r.row[6] = Math.round(predict(t, r) * 1000);
+    const a = score(te, r => predict(t, r)), b = score(te, r => ap(r.row[4] / 1000));
+    history.push({ week: w, n: te.length, learned: +a.ll.toFixed(4), before: +b.ll.toFixed(4), w: t.w, k: t.k });
+  }
+  const tune = learn(rows), recent = history.slice(-4);
+  const better = recent.reduce((s, h) => s + (h.before - h.learned) * h.n, 0) > 0;   // only switch it on while it beats the old fix
+  const TUNE = better ? { w: tune.w, k: tune.k, cal: tune.cal, through: tune.through, made: out.made } : null;
+  fs.writeFileSync(path.join(ROOT, 'model-tune.json'), JSON.stringify({ made: out.made, season: out.season, on: better, through: tune.through,
+    tune: { w: tune.w, k: tune.k, cal: tune.cal }, defaults: require('./learn.js').W0, history }, null, 1));
+  const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), t0 = page.indexOf('/*TUNE-START*/'), t1 = page.indexOf('/*TUNE-END*/');
+  if (t0 > 0 && t1 > t0) fs.writeFileSync(path.join(ROOT, 'index.html'), page.slice(0, t0) + '/*TUNE-START*/var TUNE=' + JSON.stringify(TUNE) + ';' + page.slice(t1));
+  console.log('learning', better ? 'on' : 'off (not beating the old fix lately)', JSON.stringify(tune));
   for (const w in out.weeks) out.weeks[w].players.sort((a, b) => b[4] - a[4]);
+  if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, JSON.stringify(FX.map(r => ({ w: r.w, pos: r.pos, y: r.y, p: r.row[4] / 1000, f: r.f }))));
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log('wrote', OUT, Math.round(fs.statSync(OUT).size / 1024) + ' KB, weeks', Object.keys(out.weeks).join(','));
   win.close(); process.exit(0);   // the page keeps live-score timers running, so stop here
